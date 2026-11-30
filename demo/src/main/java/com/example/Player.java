@@ -2,6 +2,9 @@ package com.example;
 
 import java.util.Objects;
 
+/**
+ * A player that moves through a world and manages a block inventory.
+ */
 public class Player {
     private final String playerName;
     private int xPosition;
@@ -10,6 +13,18 @@ public class Player {
     private int inventory;
     private final World world;
 
+    /**
+     * Creates a player at a valid position in the given world.
+     *
+     * @param playerName non-blank player name
+     * @param xPosition initial horizontal coordinate
+     * @param yPosition initial vertical coordinate
+     * @param movementSpeed positive movement distance per action
+     * @param world world the player belongs to
+     * @throws IllegalArgumentException if the name is blank, the speed is invalid,
+     *         or the initial position is outside the world
+     * @throws NullPointerException if {@code playerName} or {@code world} is {@code null}
+     */
     public Player(String playerName, int xPosition, int yPosition, double movementSpeed, World world) {
         this.playerName = Objects.requireNonNull(playerName, "playerName");
         if (playerName.isBlank()) {
@@ -28,14 +43,23 @@ public class Player {
         this.inventory = 0;
     }
 
+    /**
+     * Moves left up to the configured movement distance, stopping at a collision or world edge.
+     */
     public void moveLeft() {
         moveHorizontally(-1);
     }
 
+    /**
+     * Moves right up to the configured movement distance, stopping at a collision or world edge.
+     */
     public void moveRight() {
         moveHorizontally(1);
     }
 
+    /**
+     * Moves upward (toward decreasing y coordinates) until the jump distance or a collision.
+     */
     public void jump() {
         int jumpHeight = movementDistance();
         for (int step = 0; step < jumpHeight; step++) {
@@ -47,11 +71,26 @@ public class Player {
         }
     }
 
+    /**
+     * Adds one block to the inventory.
+     *
+     * @param block block being collected
+     * @throws NullPointerException if {@code block} is {@code null}
+     * @throws ArithmeticException if the inventory count is already at its maximum
+     */
     public void collectBlock(Block block) {
         Objects.requireNonNull(block, "block");
         inventory = Math.incrementExact(inventory);
     }
 
+    /**
+     * Breaks a solid block in this player's world and adds it to the inventory.
+     *
+     * @param block block to break
+     * @throws IllegalArgumentException if the block is not a solid block in this player's world
+     * @throws NullPointerException if {@code block} is {@code null}
+     * @throws ArithmeticException if the inventory count is already at its maximum
+     */
     public void breakBlock(Block block) {
         Objects.requireNonNull(block, "block");
         int x = block.getXPosition();
@@ -66,6 +105,17 @@ public class Player {
         inventory = updatedInventory;
     }
 
+    /**
+     * Places a dirt block at an empty position, consuming one inventory item.
+     *
+     * @param world world in which to place the block; must be this player's world
+     * @param x horizontal world coordinate
+     * @param y vertical world coordinate
+     * @throws IllegalArgumentException if {@code world} is not this player's world
+     * @throws IndexOutOfBoundsException if the position is outside the world
+     * @throws IllegalStateException if the inventory is empty or the cell is occupied
+     * @throws NullPointerException if {@code world} is {@code null}
+     */
     public void placeBlock(World world, int x, int y) {
         Objects.requireNonNull(world, "world");
         if (world != this.world) {
@@ -85,6 +135,11 @@ public class Player {
         inventory--;
     }
 
+    /**
+     * Returns the player's name and current coordinates.
+     *
+     * @return a readable description of the player's position
+     */
     public String getPosition() {
         return playerName + " at (" + xPosition + ", " + yPosition + ")";
     }
