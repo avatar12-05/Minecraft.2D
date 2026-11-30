@@ -2,12 +2,24 @@ package com.example;
 
 import java.util.Objects;
 
+/**
+ * A rectangular grid containing blocks.
+ */
 public class World {
     private final String worldName;
     private final int width;
     private final int height;
     private final Block[][] blocks;
 
+    /**
+     * Creates an empty world with the given name and dimensions.
+     *
+     * @param worldName non-blank world name
+     * @param width number of horizontal cells
+     * @param height number of vertical cells
+     * @throws IllegalArgumentException if the name is blank or a dimension is not positive
+     * @throws NullPointerException if {@code worldName} is {@code null}
+     */
     public World(String worldName, int width, int height) {
         this.worldName = Objects.requireNonNull(worldName, "worldName");
         if (worldName.isBlank()) {
@@ -21,6 +33,9 @@ public class World {
         this.blocks = new Block[width][height];
     }
 
+    /**
+     * Fills up to the bottom two rows with grass and dirt blocks.
+     */
     public void generateWorld() {
         int groundDepth = Math.min(2, height);
         for (int x = 0; x < width; x++) {
@@ -32,11 +47,27 @@ public class World {
         }
     }
 
+    /**
+     * Returns the block at the given position, or {@code null} if the cell is empty.
+     *
+     * @param x horizontal world coordinate
+     * @param y vertical world coordinate
+     * @return the block at the position, or {@code null}
+     * @throws IndexOutOfBoundsException if the position is outside this world
+     */
     public Block getBlock(int x, int y) {
         requireValidPosition(x, y);
         return blocks[x][y];
     }
 
+    /**
+     * Adds a block to its own coordinates in this world.
+     *
+     * @param block block to add
+     * @throws NullPointerException if {@code block} is {@code null}
+     * @throws IndexOutOfBoundsException if the block's position is outside this world
+     * @throws IllegalStateException if the target cell is already occupied
+     */
     public void addBlock(Block block) {
         Objects.requireNonNull(block, "block");
         int x = block.getXPosition();
@@ -48,11 +79,25 @@ public class World {
         blocks[x][y] = block;
     }
 
+    /**
+     * Removes any block at the given position.
+     *
+     * @param x horizontal world coordinate
+     * @param y vertical world coordinate
+     * @throws IndexOutOfBoundsException if the position is outside this world
+     */
     public void removeBlock(int x, int y) {
         requireValidPosition(x, y);
         blocks[x][y] = null;
     }
 
+    /**
+     * Checks whether the player's current cell is outside the world or occupied by a solid block.
+     *
+     * @param player player whose position is checked
+     * @return {@code true} if the player is outside the world or in a solid block
+     * @throws NullPointerException if {@code player} is {@code null}
+     */
     public boolean checkCollision(Player player) {
         Objects.requireNonNull(player, "player");
         int x = player.getXPosition();
@@ -60,6 +105,13 @@ public class World {
         return !isValidPosition(x, y) || (blocks[x][y] != null && blocks[x][y].isSolid());
     }
 
+    /**
+     * Checks whether a coordinate lies inside this world's bounds.
+     *
+     * @param x horizontal world coordinate
+     * @param y vertical world coordinate
+     * @return {@code true} if the position is inside the world
+     */
     public boolean isValidPosition(int x, int y) {
         return x >= 0 && x < width && y >= 0 && y < height;
     }

@@ -1,6 +1,20 @@
 package com.example;
 
+/**
+ * Runs a console demonstration of the world, player, and block operations.
+ */
 public class Main {
+    /**
+     * Creates the demonstration entry point.
+     */
+    public Main() {
+    }
+
+    /**
+     * Builds a sample world and exercises its basic gameplay operations.
+     *
+     * @param args command-line arguments (not used)
+     */
     public static void main(String[] args) {
         World world = new World("Overworld", 10, 8);
         world.generateWorld();
