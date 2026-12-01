@@ -2,15 +2,20 @@ package com.example;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Optional;
 
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.BackgroundFill;
 import javafx.scene.layout.CornerRadii;
@@ -27,6 +32,7 @@ import javafx.stage.Stage;
 public final class GameApplication extends Application {
     private static final int WORLD_WIDTH = 10;
     private static final int WORLD_HEIGHT = 8;
+    private static final int TILE_SIZE = 64;
     private static final Path SAVE_PATH = Path.of(
             System.getProperty("user.home"), ".minecraft2d", "saved-world.properties");
     private static final String[] STARTING_BLOCKS = {
@@ -37,7 +43,6 @@ public final class GameApplication extends Application {
     private Stage stage;
     private World world;
     private Player player;
-    private int nextPlacementX;
 
     /**
      * Creates the application.
@@ -57,7 +62,6 @@ public final class GameApplication extends Application {
     private void showHomeScreen() {
         world = null;
         player = null;
-        nextPlacementX = 0;
 
         Label title = new Label("MINECRAFT 2D");
         title.setTextFill(Color.WHITESMOKE);
@@ -130,7 +134,9 @@ public final class GameApplication extends Application {
     }
 
     private void showGameScreen() {
-        resetNextPlacementPosition();
+        WorldInteractionController interactions = new WorldInteractionController(world, player);
+        Canvas worldCanvas = new Canvas(world.getWidth() * TILE_SIZE, world.getHeight() * TILE_SIZE);
+        worldCanvas.setFocusTraversable(true);
         Label inventoryDisplay = new Label();
         inventoryDisplay.setWrapText(true);
         Label selectedDisplay = new Label();
@@ -154,10 +160,25 @@ public final class GameApplication extends Application {
             String selectedType = player.getInventoryBlockType(selectedSlot).orElse("Empty");
             selectedDisplay.setText("Selected slot " + selectedSlot + ": " + selectedType);
         };
-        refreshInventory.run();
+        Runnable refreshGame = () -> {
+            drawWorld(worldCanvas);
+            refreshInventory.run();
+        };
+        refreshGame.run();
 
-        Button placeButton = new Button("Place selected block");
-        placeButton.setOnAction(event -> placeSelectedBlock(statusDisplay, refreshInventory));
+        worldCanvas.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY) {
+                return;
+            }
+            int x = (int) (event.getX() / TILE_SIZE);
+            int y = (int) (event.getY() / TILE_SIZE);
+            try {
+                statusDisplay.setText(interactions.clickCell(x, y));
+            } catch (IllegalStateException | IllegalArgumentException | IndexOutOfBoundsException exception) {
+                statusDisplay.setText(exception.getMessage());
+            }
+            refreshGame.run();
+        });
 
         Button saveMenuButton = new Button("Save and return to menu");
         saveMenuButton.setOnAction(event -> saveAndReturnToMenu());
@@ -166,42 +187,63 @@ public final class GameApplication extends Application {
         quitButton.setOnAction(event -> stage.close());
 
         VBox root = new VBox(12,
-                new Label("Press 1-9 to select a block."),
+                new Label("WASD: move | Click blocks to mine or empty cells to place | 1-9: select block"),
                 inventoryDisplay,
                 selectedDisplay,
-                placeButton,
+                new StackPane(worldCanvas),
                 saveMenuButton,
                 quitButton,
                 statusDisplay);
         root.setPadding(new Insets(20));
 
-        Scene scene = new Scene(root, 460, 470);
+        Scene scene = new Scene(root, 760, 760);
         scene.addEventHandler(javafx.scene.input.KeyEvent.KEY_PRESSED,
-                new InventoryKeyHandler(player, refreshInventory));
+                new GameInputHandler(player, refreshGame));
         stage.setScene(scene);
+        worldCanvas.requestFocus();
     }
 
-    private void placeSelectedBlock(Label statusDisplay, Runnable refreshInventory) {
-        int x = nextPlacementX;
-        int y = Math.max(0, world.getHeight() - 3);
-        try {
-            player.placeBlock(world, x, y);
-            nextPlacementX++;
-            statusDisplay.setText("Placed " + world.getBlock(x, y).getBlockType()
-                    + " at (" + x + ", " + y + ").");
-        } catch (IllegalStateException | IndexOutOfBoundsException exception) {
-            statusDisplay.setText(exception.getMessage());
+    private void drawWorld(Canvas canvas) {
+        GraphicsContext graphics = canvas.getGraphicsContext2D();
+        graphics.setFill(Color.web("#8ec9e8"));
+        graphics.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
+
+        for (int y = 0; y < world.getHeight(); y++) {
+            for (int x = 0; x < world.getWidth(); x++) {
+                Block block = world.getBlock(x, y);
+                if (block != null) {
+                    Color color = colorForBlock(block.getBlockType());
+                    graphics.setFill(block.isSolid() ? color : color.deriveColor(0, 1, 1.35, 0.65));
+                    graphics.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                }
+                graphics.setStroke(Color.rgb(35, 45, 50, 0.35));
+                graphics.strokeRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            }
         }
-        refreshInventory.run();
+
+        graphics.setFill(Color.web("#3f6eb5"));
+        graphics.fillRoundRect(
+                player.getXPosition() * TILE_SIZE + 12,
+                player.getYPosition() * TILE_SIZE + 8,
+                TILE_SIZE - 24,
+                TILE_SIZE - 16,
+                10,
+                10);
     }
 
-    private void resetNextPlacementPosition() {
-        nextPlacementX = 0;
-        int y = Math.max(0, world.getHeight() - 3);
-        while (nextPlacementX < world.getWidth()
-                && world.getBlock(nextPlacementX, y) != null) {
-            nextPlacementX++;
-        }
+    private Color colorForBlock(String blockType) {
+        return switch (blockType.toLowerCase(Locale.ROOT)) {
+            case "grass" -> Color.web("#63a344");
+            case "dirt" -> Color.web("#8c6239");
+            case "stone" -> Color.web("#888b8d");
+            case "sand" -> Color.web("#d9c27a");
+            case "wood" -> Color.web("#90602d");
+            case "coal" -> Color.web("#383838");
+            case "iron" -> Color.web("#b3a995");
+            case "gold" -> Color.web("#e3bd36");
+            case "diamond" -> Color.web("#3bc6c1");
+            default -> Color.web("#a46bd1");
+        };
     }
 
     private void saveAndReturnToMenu() {

@@ -67,9 +67,27 @@ public class Player {
      * Moves upward (toward decreasing y coordinates) until the jump distance or a collision.
      */
     public void jump() {
+        moveVertically(-1);
+    }
+
+    /**
+     * Moves up by the configured movement distance, stopping at a collision or world edge.
+     */
+    public void moveUp() {
+        moveVertically(-1);
+    }
+
+    /**
+     * Moves down by the configured movement distance, stopping at a collision or world edge.
+     */
+    public void moveDown() {
+        moveVertically(1);
+    }
+
+    private void moveVertically(int direction) {
         int jumpHeight = movementDistance();
         for (int step = 0; step < jumpHeight; step++) {
-            int nextY = yPosition - 1;
+            int nextY = yPosition + direction;
             if (!canMoveTo(xPosition, nextY)) {
                 break;
             }
