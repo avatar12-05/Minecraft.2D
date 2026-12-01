@@ -35,6 +35,22 @@ class WorldInteractionControllerTest {
         assertThrows(IllegalStateException.class, () -> controller.clickCell(1, 1));
         assertEquals(1, player.getInventoryBlockCount(1));
         assertThrows(IndexOutOfBoundsException.class, () -> controller.clickCell(3, 0));
+        assertThrows(IndexOutOfBoundsException.class, () -> controller.clickCell(-1, 0));
+    }
+
+    @Test
+    void placesFromSelectedSlotWithoutChangingOtherStacks() {
+        World world = new World("Test World", 4, 4);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        player.collectBlock(new Block(0, 0, "Dirt", 1, true));
+        player.collectBlock(new Block(0, 0, "Stone", 3, true));
+        player.selectInventorySlot(2);
+        WorldInteractionController controller = new WorldInteractionController(world, player);
+
+        assertEquals("Placed Stone at (2, 2).", controller.clickCell(2, 2));
+        assertEquals("Stone", world.getBlock(2, 2).getBlockType());
+        assertEquals(1, player.getInventoryBlockCount(1));
+        assertEquals(0, player.getInventoryBlockCount(2));
     }
 
     @Test
