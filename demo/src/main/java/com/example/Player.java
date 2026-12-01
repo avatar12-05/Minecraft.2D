@@ -206,6 +206,21 @@ public class Player {
     }
 
     /**
+     * Returns a copy of the block stored in the requested inventory slot.
+     *
+     * @param slotNumber slot number from 1 through 9
+     * @return the block, or an empty optional if the slot is empty
+     * @throws IllegalArgumentException if the slot number is outside 1 through 9
+     */
+    public Optional<Block> getInventoryBlock(int slotNumber) {
+        requireValidSlotNumber(slotNumber);
+        InventoryStack stack = inventory[slotNumber - 1];
+        return stack == null
+                ? Optional.empty()
+                : Optional.of(new Block(0, 0, stack.blockType, stack.hardness, stack.solid));
+    }
+
+    /**
      * Returns the player's name and current coordinates.
      *
      * @return a readable description of the player's position
@@ -220,6 +235,26 @@ public class Player {
 
     int getYPosition() {
         return yPosition;
+    }
+
+    String getPlayerName() {
+        return playerName;
+    }
+
+    double getMovementSpeed() {
+        return movementSpeed;
+    }
+
+    void restoreInventoryStack(int slotNumber, Block block, int count) {
+        requireValidSlotNumber(slotNumber);
+        Objects.requireNonNull(block, "block");
+        if (count < 1 || count > MAX_STACK_SIZE) {
+            throw new IllegalArgumentException("Stack size must be between 1 and " + MAX_STACK_SIZE + ".");
+        }
+        if (inventory[slotNumber - 1] != null) {
+            throw new IllegalStateException("Inventory slot is already occupied.");
+        }
+        inventory[slotNumber - 1] = new InventoryStack(block, count);
     }
 
     private void moveHorizontally(int direction) {
@@ -273,9 +308,14 @@ public class Player {
         private int count = 1;
 
         private InventoryStack(Block block) {
+            this(block, 1);
+        }
+
+        private InventoryStack(Block block, int count) {
             blockType = block.getBlockType();
             hardness = block.getHardness();
             solid = block.isSolid();
+            this.count = count;
         }
 
         private boolean matches(Block block) {
