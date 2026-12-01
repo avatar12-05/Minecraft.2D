@@ -34,6 +34,33 @@ public class World {
     }
 
     /**
+     * Returns this world's name.
+     *
+     * @return the world name
+     */
+    public String getWorldName() {
+        return worldName;
+    }
+
+    /**
+     * Returns this world's horizontal dimension.
+     *
+     * @return the width in cells
+     */
+    public int getWidth() {
+        return width;
+    }
+
+    /**
+     * Returns this world's vertical dimension.
+     *
+     * @return the height in cells
+     */
+    public int getHeight() {
+        return height;
+    }
+
+    /**
      * Fills up to the bottom two rows with grass and dirt blocks.
      */
     public void generateWorld() {

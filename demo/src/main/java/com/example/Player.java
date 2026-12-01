@@ -1,16 +1,23 @@
 package com.example;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * A player that moves through a world and manages a block inventory.
  */
 public class Player {
+    /** The number of selectable inventory slots. */
+    public static final int INVENTORY_SLOT_COUNT = 9;
+    /** The maximum number of matching blocks in one inventory stack. */
+    public static final int MAX_STACK_SIZE = 64;
+
     private final String playerName;
     private int xPosition;
     private int yPosition;
     private final double movementSpeed;
-    private int inventory;
+    private final InventoryStack[] inventory = new InventoryStack[INVENTORY_SLOT_COUNT];
+    private int selectedInventorySlot = 1;
     private final World world;
 
     /**
@@ -40,7 +47,6 @@ public class Player {
         this.xPosition = xPosition;
         this.yPosition = yPosition;
         this.movementSpeed = movementSpeed;
-        this.inventory = 0;
     }
 
     /**
@@ -72,15 +78,15 @@ public class Player {
     }
 
     /**
-     * Adds one block to the inventory.
+     * Adds one block to a matching stack, or to the first empty inventory slot.
      *
      * @param block block being collected
      * @throws NullPointerException if {@code block} is {@code null}
-     * @throws ArithmeticException if the inventory count is already at its maximum
+     * @throws IllegalStateException if all slots are occupied by full stacks
      */
     public void collectBlock(Block block) {
         Objects.requireNonNull(block, "block");
-        inventory = Math.incrementExact(inventory);
+        addToInventory(block);
     }
 
     /**
@@ -89,7 +95,7 @@ public class Player {
      * @param block block to break
      * @throws IllegalArgumentException if the block is not a solid block in this player's world
      * @throws NullPointerException if {@code block} is {@code null}
-     * @throws ArithmeticException if the inventory count is already at its maximum
+     * @throws IllegalStateException if the block cannot fit in the inventory
      */
     public void breakBlock(Block block) {
         Objects.requireNonNull(block, "block");
@@ -99,21 +105,20 @@ public class Player {
             throw new IllegalArgumentException("The block is not breakable in this world.");
         }
 
-        int updatedInventory = Math.incrementExact(inventory);
+        addToInventory(block);
         block.breakBlock();
         world.removeBlock(x, y);
-        inventory = updatedInventory;
     }
 
     /**
-     * Places a dirt block at an empty position, consuming one inventory item.
+     * Places one block from the selected stack at an empty position.
      *
      * @param world world in which to place the block; must be this player's world
      * @param x horizontal world coordinate
      * @param y vertical world coordinate
      * @throws IllegalArgumentException if {@code world} is not this player's world
      * @throws IndexOutOfBoundsException if the position is outside the world
-     * @throws IllegalStateException if the inventory is empty or the cell is occupied
+     * @throws IllegalStateException if the selected slot is empty or the cell is occupied
      * @throws NullPointerException if {@code world} is {@code null}
      */
     public void placeBlock(World world, int x, int y) {
@@ -124,15 +129,95 @@ public class Player {
         if (!world.isValidPosition(x, y)) {
             throw new IndexOutOfBoundsException("Position is outside the world: (" + x + ", " + y + ").");
         }
-        if (inventory == 0) {
-            throw new IllegalStateException("The player has no blocks to place.");
+        InventoryStack stack = inventory[selectedInventorySlot - 1];
+        if (stack == null) {
+            throw new IllegalStateException("The selected inventory slot is empty.");
         }
         if (world.getBlock(x, y) != null) {
             throw new IllegalStateException("A block already exists at (" + x + ", " + y + ").");
         }
 
-        world.addBlock(new Block(x, y, "Dirt", 1, true));
-        inventory--;
+        world.addBlock(new Block(x, y, stack.blockType, stack.hardness, stack.solid));
+        stack.count--;
+        if (stack.count == 0) {
+            inventory[selectedInventorySlot - 1] = null;
+        }
+    }
+
+    /**
+     * Selects an inventory slot using its one-based number.
+     *
+     * @param slotNumber slot number from 1 through 9
+     * @throws IllegalArgumentException if the slot number is outside 1 through 9
+     */
+    public void selectInventorySlot(int slotNumber) {
+        requireValidSlotNumber(slotNumber);
+        selectedInventorySlot = slotNumber;
+    }
+
+    /**
+     * Returns the currently selected slot number.
+     *
+     * @return the selected slot, from 1 through 9
+     */
+    public int getSelectedInventorySlot() {
+        return selectedInventorySlot;
+    }
+
+    /**
+     * Returns the block type in the requested slot, if the slot contains a stack.
+     *
+     * @param slotNumber slot number from 1 through 9
+     * @return the block type, or an empty optional if the slot is empty
+     * @throws IllegalArgumentException if the slot number is outside 1 through 9
+     */
+    public Optional<String> getInventoryBlockType(int slotNumber) {
+        requireValidSlotNumber(slotNumber);
+        InventoryStack stack = inventory[slotNumber - 1];
+        return stack == null ? Optional.empty() : Optional.of(stack.blockType);
+    }
+
+    /**
+     * Returns the number of blocks in the requested slot.
+     *
+     * @param slotNumber slot number from 1 through 9
+     * @return the stack size, or zero if the slot is empty
+     * @throws IllegalArgumentException if the slot number is outside 1 through 9
+     */
+    public int getInventoryBlockCount(int slotNumber) {
+        requireValidSlotNumber(slotNumber);
+        InventoryStack stack = inventory[slotNumber - 1];
+        return stack == null ? 0 : stack.count;
+    }
+
+    /**
+     * Returns the number of occupied inventory slots.
+     *
+     * @return the occupied slot count
+     */
+    public int getOccupiedInventorySlotCount() {
+        int occupiedSlots = 0;
+        for (InventoryStack stack : inventory) {
+            if (stack != null) {
+                occupiedSlots++;
+            }
+        }
+        return occupiedSlots;
+    }
+
+    /**
+     * Returns a copy of the block stored in the requested inventory slot.
+     *
+     * @param slotNumber slot number from 1 through 9
+     * @return the block, or an empty optional if the slot is empty
+     * @throws IllegalArgumentException if the slot number is outside 1 through 9
+     */
+    public Optional<Block> getInventoryBlock(int slotNumber) {
+        requireValidSlotNumber(slotNumber);
+        InventoryStack stack = inventory[slotNumber - 1];
+        return stack == null
+                ? Optional.empty()
+                : Optional.of(new Block(0, 0, stack.blockType, stack.hardness, stack.solid));
     }
 
     /**
@@ -150,6 +235,26 @@ public class Player {
 
     int getYPosition() {
         return yPosition;
+    }
+
+    String getPlayerName() {
+        return playerName;
+    }
+
+    double getMovementSpeed() {
+        return movementSpeed;
+    }
+
+    void restoreInventoryStack(int slotNumber, Block block, int count) {
+        requireValidSlotNumber(slotNumber);
+        Objects.requireNonNull(block, "block");
+        if (count < 1 || count > MAX_STACK_SIZE) {
+            throw new IllegalArgumentException("Stack size must be between 1 and " + MAX_STACK_SIZE + ".");
+        }
+        if (inventory[slotNumber - 1] != null) {
+            throw new IllegalStateException("Inventory slot is already occupied.");
+        }
+        inventory[slotNumber - 1] = new InventoryStack(block, count);
     }
 
     private void moveHorizontally(int direction) {
@@ -170,5 +275,53 @@ public class Player {
 
     private int movementDistance() {
         return Math.max(1, (int) Math.round(movementSpeed));
+    }
+
+    private void addToInventory(Block block) {
+        for (InventoryStack stack : inventory) {
+            if (stack != null && stack.matches(block) && stack.count < MAX_STACK_SIZE) {
+                stack.count++;
+                return;
+            }
+        }
+
+        for (int i = 0; i < inventory.length; i++) {
+            if (inventory[i] == null) {
+                inventory[i] = new InventoryStack(block);
+                return;
+            }
+        }
+
+        throw new IllegalStateException("The inventory is full.");
+    }
+
+    private static void requireValidSlotNumber(int slotNumber) {
+        if (slotNumber < 1 || slotNumber > INVENTORY_SLOT_COUNT) {
+            throw new IllegalArgumentException("Inventory slot must be between 1 and 9.");
+        }
+    }
+
+    private static final class InventoryStack {
+        private final String blockType;
+        private final int hardness;
+        private final boolean solid;
+        private int count = 1;
+
+        private InventoryStack(Block block) {
+            this(block, 1);
+        }
+
+        private InventoryStack(Block block, int count) {
+            blockType = block.getBlockType();
+            hardness = block.getHardness();
+            solid = block.isSolid();
+            this.count = count;
+        }
+
+        private boolean matches(Block block) {
+            return blockType.equals(block.getBlockType())
+                    && hardness == block.getHardness()
+                    && solid == block.isSolid();
+        }
     }
 }
