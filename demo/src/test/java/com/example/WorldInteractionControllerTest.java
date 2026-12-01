@@ -1,0 +1,74 @@
+package com.example;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.Test;
+
+class WorldInteractionControllerTest {
+    @Test
+    void clickingBlockMinesItAndClickingEmptyCellPlacesSelectedBlock() {
+        World world = new World("Test World", 4, 4);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        Block stone = new Block(1, 0, "Stone", 3, true);
+        world.addBlock(stone);
+        WorldInteractionController controller = new WorldInteractionController(world, player);
+
+        assertEquals("Mined Stone at (1, 0).", controller.clickCell(1, 0));
+        assertNull(world.getBlock(1, 0));
+        assertEquals(1, player.getInventoryBlockCount(1));
+
+        assertEquals("Placed Stone at (2, 0).", controller.clickCell(2, 0));
+        assertEquals("Stone", world.getBlock(2, 0).getBlockType());
+        assertEquals(3, world.getBlock(2, 0).getHardness());
+        assertEquals(0, player.getInventoryBlockCount(1));
+    }
+
+    @Test
+    void rejectsPlacementOnPlayerAndClickOutsideWorld() {
+        World world = new World("Test World", 3, 3);
+        Player player = new Player("Alex", 1, 1, 1.0, world);
+        player.collectBlock(new Block(0, 0, "Dirt", 1, true));
+        WorldInteractionController controller = new WorldInteractionController(world, player);
+
+        assertThrows(IllegalStateException.class, () -> controller.clickCell(1, 1));
+        assertEquals(1, player.getInventoryBlockCount(1));
+        assertThrows(IndexOutOfBoundsException.class, () -> controller.clickCell(3, 0));
+        assertThrows(IndexOutOfBoundsException.class, () -> controller.clickCell(-1, 0));
+    }
+
+    @Test
+    void placesFromSelectedSlotWithoutChangingOtherStacks() {
+        World world = new World("Test World", 4, 4);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        player.collectBlock(new Block(0, 0, "Dirt", 1, true));
+        player.collectBlock(new Block(0, 0, "Stone", 3, true));
+        player.selectInventorySlot(2);
+        WorldInteractionController controller = new WorldInteractionController(world, player);
+
+        assertEquals("Placed Stone at (2, 2).", controller.clickCell(2, 2));
+        assertEquals("Stone", world.getBlock(2, 2).getBlockType());
+        assertEquals(1, player.getInventoryBlockCount(1));
+        assertEquals(0, player.getInventoryBlockCount(2));
+    }
+
+    @Test
+    void failedMineOrPlacementLeavesWorldAndInventoryUnchanged() {
+        World world = new World("Test World", 3, 3);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        Block stone = new Block(1, 1, "Stone", 1, true);
+        world.addBlock(stone);
+        WorldInteractionController controller = new WorldInteractionController(world, player);
+
+        assertThrows(IllegalStateException.class, () -> controller.clickCell(2, 2));
+        player.collectBlock(new Block(0, 0, "Dirt", 1, true));
+        for (int slot = 2; slot <= Player.INVENTORY_SLOT_COUNT; slot++) {
+            player.collectBlock(new Block(0, 0, "Type" + slot, 1, true));
+        }
+
+        assertThrows(IllegalStateException.class, () -> controller.clickCell(1, 1));
+        assertEquals(stone, world.getBlock(1, 1));
+        assertEquals(9, player.getOccupiedInventorySlotCount());
+    }
+}

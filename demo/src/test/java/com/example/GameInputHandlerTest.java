@@ -8,12 +8,30 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.Test;
 
-class InventoryKeyHandlerTest {
+class GameInputHandlerTest {
     @Test
-    void numberKeysSelectMatchingInventorySlots() {
-        Player player = new Player("Alex", 0, 0, 1.0, new World("Test World", 2, 2));
+    void wasdMovesPlayerAndStopsAtSolidBlocks() {
+        World world = new World("Test World", 5, 5);
+        world.addBlock(new Block(3, 2, "Stone", 1, true));
+        Player player = new Player("Alex", 2, 2, 1.0, world);
+        GameInputHandler handler = new GameInputHandler(player, () -> { });
+
+        handler.handle(keyPressed(KeyCode.D));
+        assertEquals("Alex at (2, 2)", player.getPosition());
+
+        handler.handle(keyPressed(KeyCode.W));
+        assertEquals("Alex at (2, 1)", player.getPosition());
+        handler.handle(keyPressed(KeyCode.A));
+        assertEquals("Alex at (1, 1)", player.getPosition());
+        handler.handle(keyPressed(KeyCode.S));
+        assertEquals("Alex at (1, 2)", player.getPosition());
+    }
+
+    @Test
+    void numberKeysSelectInventorySlots() {
+        Player player = new Player("Alex", 0, 0, 1.0, new World("Test World", 3, 3));
         int[] refreshCount = {0};
-        InventoryKeyHandler handler = new InventoryKeyHandler(player, () -> refreshCount[0]++);
+        GameInputHandler handler = new GameInputHandler(player, () -> refreshCount[0]++);
         KeyCode[] digitKeys = {
             KeyCode.DIGIT1, KeyCode.DIGIT2, KeyCode.DIGIT3,
             KeyCode.DIGIT4, KeyCode.DIGIT5, KeyCode.DIGIT6,
@@ -41,16 +59,16 @@ class InventoryKeyHandlerTest {
     }
 
     @Test
-    void unrelatedKeysDoNotChangeTheSelectedSlot() {
-        Player player = new Player("Alex", 0, 0, 1.0, new World("Test World", 2, 2));
-        int[] refreshCount = {0};
-        InventoryKeyHandler handler = new InventoryKeyHandler(player, () -> refreshCount[0]++);
-        KeyEvent event = keyPressed(KeyCode.A);
+    void unrelatedKeysDoNotChangePlayerOrConsumeTheEvent() {
+        Player player = new Player("Alex", 1, 1, 1.0, new World("Test World", 3, 3));
+        GameInputHandler handler = new GameInputHandler(player, () -> {
+            throw new AssertionError("Unexpected state refresh.");
+        });
+        KeyEvent event = keyPressed(KeyCode.ESCAPE);
 
         handler.handle(event);
 
-        assertEquals(1, player.getSelectedInventorySlot());
-        assertEquals(0, refreshCount[0]);
+        assertEquals("Alex at (1, 1)", player.getPosition());
         assertFalse(event.isConsumed());
     }
 
