@@ -1,9 +1,7 @@
 package com.example;
 
-import javafx.application.Application;
-
 /**
- * Launches the inventory demo application.
+ * Launches the Minecraft 2D application.
  */
 public class Main {
     /**
@@ -18,6 +16,6 @@ public class Main {
      * @param args JavaFX application arguments
      */
     public static void main(String[] args) {
-        Application.launch(GameApplication.class, args);
+        App.main(args);
     }
 }

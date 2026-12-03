@@ -11,21 +11,59 @@ import org.junit.jupiter.api.Test;
 
 class PlayerTest {
     @Test
-    void movesAndJumpsWithinWorldAndStopsAtSolidBlocks() {
-        World world = new World("Test World", 6, 5);
-        world.addBlock(new Block(4, 2, "Stone", 1, true));
-        world.addBlock(new Block(3, 0, "Stone", 1, true));
-        Player player = new Player("Alex", 1, 2, 2.0, world);
+    void facingDirectionTracksHorizontalMovementAndJump() {
+        World world = new World("Test World", 3, 3);
+        world.addBlock(new Block(2, 1, "Stone", 1, true));
+        Player player = new Player("Alex", 1, 1, 1.0, world);
+
+        assertEquals(Player.FacingDirection.FRONT, player.getFacingDirection());
 
         player.moveRight();
-        assertEquals("Alex at (3, 2)", player.getPosition());
-
-        player.jump();
-        assertEquals("Alex at (3, 1)", player.getPosition());
+        assertEquals(Player.FacingDirection.RIGHT, player.getFacingDirection());
+        assertEquals("Alex at (1, 1)", player.getPosition());
 
         player.moveLeft();
-        assertEquals("Alex at (1, 1)", player.getPosition());
-        assertFalse(world.checkCollision(player));
+        assertEquals(Player.FacingDirection.LEFT, player.getFacingDirection());
+        assertEquals("Alex at (0, 1)", player.getPosition());
+
+        player.jump();
+        assertEquals(Player.FacingDirection.BACK, player.getFacingDirection());
+        assertEquals("Alex at (0, 0)", player.getPosition());
+    }
+
+    @Test
+    void jumpRaisesPlayerOneBlockThenGravityReturnsThemToGround() {
+        World world = new World("Test World", 6, 8);
+        world.addBlock(new Block(1, 7, "Stone", 1, true));
+        Player player = new Player("Alex", 1, 5, 1.0, world);
+
+        player.jump();
+
+        assertEquals("Alex at (1, 4)", player.getPosition());
+        assertFalse(player.updatePhysics());
+        assertEquals("Alex at (1, 4)", player.getPosition());
+        assertTrue(player.updatePhysics());
+        assertEquals("Alex at (1, 5)", player.getPosition());
+        assertFalse(player.updatePhysics());
+        assertEquals("Alex at (1, 5)", player.getPosition());
+    }
+
+    @Test
+    void gravityDropsPlayerUntilItReachesSolidGround() {
+        World world = new World("Test World", 3, 8);
+        world.addBlock(new Block(1, 7, "Stone", 1, true));
+        Player player = new Player("Alex", 1, 1, 1.0, world);
+
+        assertTrue(player.updatePhysics());
+        assertEquals("Alex at (1, 2)", player.getPosition());
+        assertTrue(player.updatePhysics());
+        assertEquals("Alex at (1, 3)", player.getPosition());
+        assertTrue(player.updatePhysics());
+        assertEquals("Alex at (1, 4)", player.getPosition());
+        assertTrue(player.updatePhysics());
+        assertEquals("Alex at (1, 5)", player.getPosition());
+        assertFalse(player.updatePhysics());
+        assertEquals("Alex at (1, 5)", player.getPosition());
     }
 
     @Test
@@ -39,13 +77,28 @@ class PlayerTest {
 
         assertFalse(mined.isSolid());
         assertNull(world.getBlock(1, 1));
+        assertEquals("Cobblestone", player.getInventoryBlockType(1).orElseThrow());
         player.placeBlock(world, 2, 1);
-        assertEquals("Stone", world.getBlock(2, 1).getBlockType());
+        assertEquals("Cobblestone", world.getBlock(2, 1).getBlockType());
         assertEquals(2, world.getBlock(2, 1).getHardness());
 
         player.collectBlock(new Block(0, 0, "Sand", 1, true));
         player.placeBlock(world, 3, 1);
         assertEquals("Sand", world.getBlock(3, 1).getBlockType());
+    }
+
+    @Test
+    void breakingGrassDropsDirtInsteadOfGrass() {
+        World world = new World("Test World", 4, 4);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        Block grass = new Block(1, 1, "Grass", 1, true);
+        world.addBlock(grass);
+
+        player.breakBlock(grass);
+
+        assertNull(world.getBlock(1, 1));
+        assertEquals("Dirt", player.getInventoryBlockType(1).orElseThrow());
+        assertEquals(1, player.getInventoryBlockCount(1));
     }
 
     @Test
@@ -93,22 +146,22 @@ class PlayerTest {
     }
 
     @Test
-    void inventoryUsesNineSlotsAndRejectsAnUnstorableBlockWithoutBreakingIt() {
-        World world = new World("Test World", 12, 4);
+    void inventoryUsesThirtySixSlotsAndRejectsAnUnstorableBlockWithoutBreakingIt() {
+        World world = new World("Test World", 40, 4);
         Player player = new Player("Alex", 0, 0, 1.0, world);
         for (int i = 1; i <= Player.INVENTORY_SLOT_COUNT; i++) {
             player.collectBlock(new Block(0, 0, "Type" + i, 1, true));
         }
-        Block tenthType = new Block(10, 1, "Type10", 1, true);
-        world.addBlock(tenthType);
+        Block thirtySeventhType = new Block(38, 1, "Type37", 1, true);
+        world.addBlock(thirtySeventhType);
 
-        assertEquals(9, player.getOccupiedInventorySlotCount());
-        assertThrows(IllegalStateException.class, () -> player.collectBlock(tenthType));
-        assertThrows(IllegalStateException.class, () -> player.breakBlock(tenthType));
-        assertSame(tenthType, world.getBlock(10, 1));
-        assertTrue(tenthType.isSolid());
+        assertEquals(Player.INVENTORY_SLOT_COUNT, player.getOccupiedInventorySlotCount());
+        assertThrows(IllegalStateException.class, () -> player.collectBlock(thirtySeventhType));
+        assertThrows(IllegalStateException.class, () -> player.breakBlock(thirtySeventhType));
+        assertSame(thirtySeventhType, world.getBlock(38, 1));
+        assertTrue(thirtySeventhType.isSolid());
 
-        for (int slot = 1; slot <= Player.INVENTORY_SLOT_COUNT; slot++) {
+        for (int slot = 1; slot <= Player.HOTBAR_SLOT_COUNT; slot++) {
             player.selectInventorySlot(slot);
             assertEquals(slot, player.getSelectedInventorySlot());
             assertEquals("Type" + slot, player.getInventoryBlockType(slot).orElseThrow());
@@ -116,6 +169,76 @@ class PlayerTest {
         assertThrows(IllegalArgumentException.class, () -> player.selectInventorySlot(0));
         assertThrows(IllegalArgumentException.class, () -> player.selectInventorySlot(10));
         assertThrows(IllegalArgumentException.class, () -> player.getInventoryBlockType(0));
+        assertEquals("Type36", player.getInventoryBlockType(36).orElseThrow());
+        assertThrows(IllegalArgumentException.class, () -> player.getInventoryBlockType(37));
+    }
+
+    @Test
+    void swapsStorageAndHotbarStacksWithoutChangingStackCounts() {
+        World world = new World("Test World", 2, 2);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        for (int i = 1; i <= Player.HOTBAR_SLOT_COUNT; i++) {
+            player.collectBlock(new Block(0, 0, "Type" + i, 1, true));
+        }
+        player.collectBlock(new Block(0, 0, "Storage Type", 2, true));
+
+        assertEquals("Type1", player.getInventoryBlockType(1).orElseThrow());
+        assertEquals("Storage Type", player.getInventoryBlockType(10).orElseThrow());
+        player.swapInventorySlots(1, 10);
+
+        assertEquals("Storage Type", player.getInventoryBlockType(1).orElseThrow());
+        assertEquals("Type1", player.getInventoryBlockType(10).orElseThrow());
+        assertEquals(1, player.getInventoryBlockCount(1));
+        assertEquals(1, player.getInventoryBlockCount(10));
+        assertThrows(IllegalArgumentException.class, () -> player.swapInventorySlots(0, 1));
+    }
+
+    @Test
+    void storageSlotsAlsoSupportStacksOfSixtyFour() {
+        World world = new World("Test World", 2, 2);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        for (int i = 1; i <= Player.HOTBAR_SLOT_COUNT; i++) {
+            player.collectBlock(new Block(0, 0, "Type" + i, 1, true));
+        }
+        for (int i = 0; i < Player.MAX_STACK_SIZE; i++) {
+            player.collectBlock(new Block(0, 0, "Storage Type", 1, true));
+        }
+
+        assertEquals("Storage Type", player.getInventoryBlockType(10).orElseThrow());
+        assertEquals(Player.MAX_STACK_SIZE, player.getInventoryBlockCount(10));
+    }
+
+    @Test
+    void doorPlacementUsesTwoCellsAndMiningEitherHalfReturnsOneDoor() {
+        World world = new World("Test World", 5, 5);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        player.collectBlock(new Block(0, 0, "Door", 1, true));
+
+        player.placeBlock(world, 2, 1);
+
+        assertEquals("Door", world.getBlock(2, 1).getBlockType());
+        assertEquals("Door", world.getBlock(2, 2).getBlockType());
+        assertEquals(0, player.getInventoryBlockCount(1));
+
+        WorldInteractionController controller = new WorldInteractionController(world, player);
+        assertEquals("Mined Door at (2, 2).", controller.clickCell(2, 2));
+        assertNull(world.getBlock(2, 1));
+        assertNull(world.getBlock(2, 2));
+        assertEquals(1, player.getInventoryBlockCount(1));
+    }
+
+    @Test
+    void doorPlacementRequiresBothCellsToBeAvailable() {
+        World world = new World("Test World", 3, 3);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        player.collectBlock(new Block(0, 0, "Door", 1, true));
+        world.addBlock(new Block(1, 2, "Stone", 1, true));
+
+        assertThrows(IllegalStateException.class, () -> player.placeBlock(world, 1, 1));
+        assertNull(world.getBlock(1, 1));
+        assertEquals(1, player.getInventoryBlockCount(1));
+        assertThrows(IndexOutOfBoundsException.class, () -> player.placeBlock(world, 2, 2));
+        assertEquals(1, player.getInventoryBlockCount(1));
     }
 
     @Test
@@ -130,6 +253,28 @@ class PlayerTest {
         assertEquals(Player.MAX_STACK_SIZE, player.getInventoryBlockCount(1));
         assertEquals(1, player.getInventoryBlockCount(2));
         assertEquals(2, player.getOccupiedInventorySlotCount());
+    }
+
+    @Test
+    void everyInventoryBlockTypeCanStackToSixtyFour() {
+        World world = new World("Test World", 2, 2);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        String[] blockTypes = {
+            "Dirt", "Stone", "Grass", "Sand", "Wood Planks",
+            "Coal", "Glass", "Striped Wood", "Leaves", "Door", "Cobblestone"
+        };
+
+        for (String blockType : blockTypes) {
+            for (int count = 0; count < Player.MAX_STACK_SIZE; count++) {
+                player.collectBlock(new Block(0, 0, blockType, 1, true));
+            }
+        }
+
+        assertEquals(blockTypes.length, player.getOccupiedInventorySlotCount());
+        for (int slot = 1; slot <= blockTypes.length; slot++) {
+            assertEquals(blockTypes[slot - 1], player.getInventoryBlockType(slot).orElseThrow());
+            assertEquals(Player.MAX_STACK_SIZE, player.getInventoryBlockCount(slot));
+        }
     }
 
     @Test

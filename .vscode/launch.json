@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Minecraft 2D",
+            "request": "launch",
+            "mainClass": "com.example.Main",
+            "projectName": "demo",
+            "preLaunchTask": "Compile Minecraft 2D",
+            "cwd": "${workspaceFolder}\\demo"
+        }
+    ]
+}

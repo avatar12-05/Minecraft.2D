@@ -73,6 +73,7 @@ public final class WorldSaveStore {
         properties.setProperty("player.x", Integer.toString(player.getXPosition()));
         properties.setProperty("player.y", Integer.toString(player.getYPosition()));
         properties.setProperty("player.speed", Double.toString(player.getMovementSpeed()));
+        properties.setProperty("player.facing", player.getFacingDirection().name());
         properties.setProperty("player.selected.slot", Integer.toString(player.getSelectedInventorySlot()));
         for (int slot = 1; slot <= Player.INVENTORY_SLOT_COUNT; slot++) {
             int count = player.getInventoryBlockCount(slot);
@@ -148,6 +149,15 @@ public final class WorldSaveStore {
             throw new IOException("The saved player data is invalid.", exception);
         }
 
+        String savedFacing = properties.getProperty("player.facing");
+        if (savedFacing != null) {
+            try {
+                player.restoreFacingDirection(Player.FacingDirection.valueOf(savedFacing));
+            } catch (IllegalArgumentException exception) {
+                throw new IOException("The saved player facing direction is invalid.", exception);
+            }
+        }
+
         for (int slot = 1; slot <= Player.INVENTORY_SLOT_COUNT; slot++) {
             String savedStack = properties.getProperty("player.inventory." + slot);
             if (savedStack != null) {
@@ -180,10 +190,18 @@ public final class WorldSaveStore {
             throw new IOException("Saved block record " + recordNumber + " is malformed.");
         }
         try {
+            String blockType = decode(parts[2]);
+            if ("wood".equalsIgnoreCase(blockType)) {
+                blockType = "Wood Planks";
+            } else if ("diamond".equalsIgnoreCase(blockType)) {
+                blockType = "Leaves";
+            } else if ("iron".equalsIgnoreCase(blockType)) {
+                blockType = "Glass";
+            }
             return new Block(
                     Integer.parseInt(parts[0]),
                     Integer.parseInt(parts[1]),
-                    decode(parts[2]),
+                    blockType,
                     Integer.parseInt(parts[3]),
                     parseBoolean(parts[4]));
         } catch (IllegalArgumentException exception) {

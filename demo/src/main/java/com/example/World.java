@@ -61,14 +61,18 @@ public class World {
     }
 
     /**
-     * Fills up to the bottom two rows with grass and dirt blocks.
+     * Generates a grass surface, a dirt layer, and one stone layer beneath it.
      */
     public void generateWorld() {
-        int groundDepth = Math.min(2, height);
+        int groundDepth = Math.min(3, height);
         for (int x = 0; x < width; x++) {
             for (int depth = 0; depth < groundDepth; depth++) {
                 int y = height - groundDepth + depth;
-                String type = depth == 0 ? "Grass" : "Dirt";
+                String type = switch (depth) {
+                    case 0 -> "Grass";
+                    case 1 -> "Dirt";
+                    default -> "Stone";
+                };
                 blocks[x][y] = new Block(x, y, type, 1, true);
             }
         }
@@ -119,17 +123,26 @@ public class World {
     }
 
     /**
-     * Checks whether the player's current cell is outside the world or occupied by a solid block.
+     * Checks whether the player's two-cell-tall space is outside the world or occupied by a solid block.
      *
      * @param player player whose position is checked
-     * @return {@code true} if the player is outside the world or in a solid block
+     * @return {@code true} if any part of the player is outside the world or in a solid block
      * @throws NullPointerException if {@code player} is {@code null}
      */
     public boolean checkCollision(Player player) {
         Objects.requireNonNull(player, "player");
-        int x = player.getXPosition();
-        int y = player.getYPosition();
-        return !isValidPosition(x, y) || (blocks[x][y] != null && blocks[x][y].isSolid());
+        return !canOccupyPlayerAt(player.getXPosition(), player.getYPosition());
+    }
+
+    boolean canOccupyPlayerAt(int x, int y) {
+        for (int height = 0; height < Player.HEIGHT_IN_BLOCKS; height++) {
+            int occupiedY = y + height;
+            if (!isValidPosition(x, occupiedY)
+                    || (blocks[x][occupiedY] != null && blocks[x][occupiedY].isSolid())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
