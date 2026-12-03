@@ -102,6 +102,48 @@ class PlayerTest {
     }
 
     @Test
+    void leavesDecayFiveSecondsAfterTheirTreeTrunkIsBroken() {
+        World world = new World("Tree World", 8, 8);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        Block trunk = new Block(4, 3, "Striped Wood", 1, true);
+        Block[] nearbyLeaves = {
+            new Block(2, 2, "Leaves", 1, true),
+            new Block(3, 2, "Leaves", 1, true),
+            new Block(4, 2, "Leaves", 1, true),
+            new Block(5, 2, "Leaves", 1, true),
+            new Block(6, 2, "Leaves", 1, true)
+        };
+        Block distantLeaf = new Block(7, 2, "Leaves", 1, true);
+        world.addBlock(trunk);
+        for (Block leaf : nearbyLeaves) {
+            world.addBlock(leaf);
+        }
+        world.addBlock(distantLeaf);
+
+        player.breakBlock(trunk);
+
+        assertSame(nearbyLeaves[1], world.getBlock(3, 2));
+        assertFalse(world.updateLeafDecay(System.nanoTime() + 4_000_000_000L));
+        assertSame(nearbyLeaves[2], world.getBlock(4, 2));
+        long decayTime = System.nanoTime() + 6_000_000_000L;
+        assertTrue(world.updateLeafDecay(decayTime));
+        int remainingLeaves = 0;
+        for (int x = 2; x <= 6; x++) {
+            if (world.getBlock(x, 2) != null) {
+                remainingLeaves++;
+            }
+        }
+        assertTrue(remainingLeaves >= 3 && remainingLeaves <= 4);
+        for (int tick = 1; tick <= 4; tick++) {
+            world.updateLeafDecay(decayTime + tick * 200_000_000L);
+        }
+        for (int x = 2; x <= 6; x++) {
+            assertNull(world.getBlock(x, 2));
+        }
+        assertSame(distantLeaf, world.getBlock(7, 2));
+    }
+
+    @Test
     void inventoryStacksMatchingBlocksAndConsumesOnePerPlacement() {
         World world = new World("Test World", 5, 5);
         Player player = new Player("Alex", 0, 0, 1.0, world);

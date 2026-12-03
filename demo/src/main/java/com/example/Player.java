@@ -168,6 +168,9 @@ public class Player {
         addToInventory(droppedBlock);
         block.breakBlock();
         world.removeBlock(x, y);
+        if ("Striped Wood".equalsIgnoreCase(block.getBlockType())) {
+            world.beginLeafDecay(x, y);
+        }
         if (isDoor(block)) {
             int otherHalfY = y > 0 && isDoor(world.getBlock(x, y - 1)) ? y - 1 : y + 1;
             if (world.isValidPosition(x, otherHalfY) && isDoor(world.getBlock(x, otherHalfY))) {

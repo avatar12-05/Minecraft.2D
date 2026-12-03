@@ -1,15 +1,34 @@
 package com.example;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * A rectangular grid containing blocks.
  */
 public class World {
+    private static final String[] CLOUD_PATTERN = {
+        " XXX ",
+        "XXXXX",
+        " XXX "
+    };
+    private static final String[][] TREE_CANOPY_PATTERNS = {
+        {"  L  ", " LLL "},
+        {" LLL ", "LLLLL"}
+    };
+    private static final long LEAF_DECAY_DELAY_NANOS = TimeUnit.SECONDS.toNanos(5);
+
     private final String worldName;
     private final int width;
     private final int height;
     private final Block[][] blocks;
+    private final Map<Block, Long> leafDecayStartedAtNanos = new HashMap<>();
 
     /**
      * Creates an empty world with the given name and dimensions.
@@ -61,19 +80,162 @@ public class World {
     }
 
     /**
-     * Generates a grass surface, a dirt layer, and one stone layer beneath it.
+     * Generates a grass and dirt surface with hills over stone and coal-bearing lower layers.
      */
     public void generateWorld() {
-        int groundDepth = Math.min(3, height);
+        int groundDepth = Math.min(5, height);
+        int baseSurfaceY = height - groundDepth;
         for (int x = 0; x < width; x++) {
-            for (int depth = 0; depth < groundDepth; depth++) {
-                int y = height - groundDepth + depth;
+            int surfaceY = Math.max(0, baseSurfaceY - hillHeightAt(x));
+            for (int y = surfaceY; y < height; y++) {
+                int depth = y - surfaceY;
                 String type = switch (depth) {
                     case 0 -> "Grass";
                     case 1 -> "Dirt";
-                    default -> "Stone";
+                    default -> depth >= 3 && y >= height - 2
+                            && ThreadLocalRandom.current().nextInt(5) == 0 ? "Coal" : "Stone";
                 };
                 blocks[x][y] = new Block(x, y, type, 1, true);
+            }
+        }
+        generateClouds(height - groundDepth);
+        generateTrees(baseSurfaceY);
+    }
+
+    private int hillHeightAt(int x) {
+        if (width < 18 || height < 12) {
+            return 0;
+        }
+
+        int firstDistance = Math.abs(x - width / 3);
+        int secondDistance = Math.abs(x - 2 * width / 3);
+        int firstHill = firstDistance <= 5 ? 2 : firstDistance <= 9 ? 1 : 0;
+        int secondHill = secondDistance <= 3 ? 2 : secondDistance <= 7 ? 1 : 0;
+        return Math.max(firstHill, secondHill);
+    }
+
+    private void generateTrees(int baseSurfaceY) {
+        if (width < 12 || height < 12) {
+            return;
+        }
+
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        List<Integer> treePositions = new ArrayList<>();
+        for (int x = random.nextInt(2, 5); x < width - 2; x += random.nextInt(3, 7)) {
+            treePositions.add(x);
+        }
+        int treesToRemove = treePositions.size() / 2;
+        for (int i = 0; i < treesToRemove; i++) {
+            treePositions.remove(random.nextInt(treePositions.size()));
+        }
+
+        for (int x : treePositions) {
+            String[] canopy = TREE_CANOPY_PATTERNS[random.nextInt(TREE_CANOPY_PATTERNS.length)];
+            int trunkHeight = random.nextInt(2, 4);
+            int surfaceY = baseSurfaceY - hillHeightAt(x);
+            int canopyTop = surfaceY - trunkHeight - canopy.length;
+            if (canPlaceTree(x, surfaceY, trunkHeight, canopy)) {
+                for (int y = 0; y < canopy.length; y++) {
+                    for (int column = 0; column < canopy[y].length(); column++) {
+                        if (canopy[y].charAt(column) == 'L') {
+                            int leafX = x + column - canopy[y].length() / 2;
+                            int leafY = canopyTop + y;
+                            blocks[leafX][leafY] = new Block(leafX, leafY, "Leaves", 1, true);
+                        }
+                    }
+                }
+                for (int y = surfaceY - trunkHeight; y < surfaceY; y++) {
+                    blocks[x][y] = new Block(x, y, "Striped Wood", 1, true);
+                }
+            }
+        }
+    }
+
+    private boolean canPlaceTree(int x, int surfaceY, int trunkHeight, String[] canopy) {
+        int canopyTop = surfaceY - trunkHeight - canopy.length;
+        for (int y = surfaceY - trunkHeight; y < surfaceY; y++) {
+            if (y < 0 || blocks[x][y] != null) {
+                return false;
+            }
+        }
+        for (int y = 0; y < canopy.length; y++) {
+            for (int column = 0; column < canopy[y].length(); column++) {
+                if (canopy[y].charAt(column) != 'L') {
+                    continue;
+                }
+                int leafX = x + column - canopy[y].length() / 2;
+                int leafY = canopyTop + y;
+                if (!isValidPosition(leafX, leafY)
+                        || (blocks[leafX][leafY] != null
+                                && !"Leaves".equals(blocks[leafX][leafY].getBlockType()))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    void beginLeafDecay(int x, int y) {
+        long startedAtNanos = System.nanoTime();
+        for (int leafX = Math.max(0, x - 2); leafX <= Math.min(width - 1, x + 2); leafX++) {
+            for (int leafY = Math.max(0, y - 5); leafY <= Math.min(height - 1, y + 1); leafY++) {
+                Block block = blocks[leafX][leafY];
+                if (block != null && "Leaves".equalsIgnoreCase(block.getBlockType())) {
+                    leafDecayStartedAtNanos.putIfAbsent(block, startedAtNanos);
+                }
+            }
+        }
+    }
+
+    boolean updateLeafDecay() {
+        return updateLeafDecay(System.nanoTime());
+    }
+
+    boolean updateLeafDecay(long currentTimeNanos) {
+        boolean removedLeaves = false;
+        int removalLimit = ThreadLocalRandom.current().nextInt(1, 3);
+        Iterator<Map.Entry<Block, Long>> iterator = leafDecayStartedAtNanos.entrySet().iterator();
+        int removedCount = 0;
+        while (iterator.hasNext()) {
+            Map.Entry<Block, Long> scheduledLeaf = iterator.next();
+            if (currentTimeNanos - scheduledLeaf.getValue() < LEAF_DECAY_DELAY_NANOS) {
+                continue;
+            }
+
+            Block leaf = scheduledLeaf.getKey();
+            int x = leaf.getXPosition();
+            int y = leaf.getYPosition();
+            if (isValidPosition(x, y) && blocks[x][y] == leaf) {
+                blocks[x][y] = null;
+                removedLeaves = true;
+                removedCount++;
+            }
+            iterator.remove();
+            if (removedCount >= removalLimit) {
+                break;
+            }
+        }
+        return removedLeaves;
+    }
+
+    private void generateClouds(int skyHeight) {
+        if (width < 25 || skyHeight < 11) {
+            return;
+        }
+
+        int[] cloudXPositions = {width / 12, width / 3, width * 7 / 12, width * 5 / 6};
+        int[] cloudYPositions = {0, 5, 0, 8};
+        for (int cloud = 0; cloud < cloudXPositions.length; cloud++) {
+            int xStart = cloudXPositions[cloud];
+            int yStart = cloudYPositions[cloud];
+            for (int y = 0; y < CLOUD_PATTERN.length; y++) {
+                for (int x = 0; x < CLOUD_PATTERN[y].length(); x++) {
+                    if (CLOUD_PATTERN[y].charAt(x) == 'X') {
+                        int worldX = xStart + x;
+                        int worldY = yStart + y;
+                        blocks[worldX][worldY] = new Block(worldX, worldY, "White", 1, true);
+                    }
+                }
             }
         }
     }
