@@ -29,7 +29,7 @@ class WorldSaveStoreTest {
     void savesAndRestoresWorldPlayerAndInventoryState() throws IOException {
         Path saveFile = temporaryDirectory.resolve("saves").resolve("world.properties");
         WorldSaveStore store = new WorldSaveStore(saveFile);
-        World world = new World("My,World", 5, 6);
+        World world = new World("My,World", 5, 10);
         world.generateWorld();
         world.addBlock(new Block(4, 0, "Wood", 4, true));
         world.addBlock(new Block(3, 0, "Diamond", 2, true));
@@ -65,10 +65,11 @@ class WorldSaveStoreTest {
 
         assertEquals("My,World", loadedWorld.getWorldName());
         assertEquals(5, loadedWorld.getWidth());
-        assertEquals(6, loadedWorld.getHeight());
-        assertEquals("Grass", loadedWorld.getBlock(1, 3).getBlockType());
-        assertEquals("Dirt", loadedWorld.getBlock(1, 4).getBlockType());
-        assertEquals("Stone", loadedWorld.getBlock(1, 5).getBlockType());
+        assertEquals(10, loadedWorld.getHeight());
+        assertEquals("Grass", loadedWorld.getBlock(1, 5).getBlockType());
+        assertEquals("Dirt", loadedWorld.getBlock(1, 6).getBlockType());
+        assertTrue(java.util.List.of("Stone", "Coal")
+                .contains(loadedWorld.getBlock(1, 7).getBlockType()));
         assertEquals("Wood Planks", loadedWorld.getBlock(4, 0).getBlockType());
         assertEquals(4, loadedWorld.getBlock(4, 0).getHardness());
         assertEquals("Leaves", loadedWorld.getBlock(3, 0).getBlockType());

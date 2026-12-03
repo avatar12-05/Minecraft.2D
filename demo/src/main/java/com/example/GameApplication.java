@@ -43,9 +43,11 @@ import javafx.util.Duration;
  * Shows the home menu and the inventory-based game screen.
  */
 public final class GameApplication {
-    private static final int WORLD_WIDTH = 10;
-    private static final int WORLD_HEIGHT = 8;
-    private static final int TILE_SIZE = 52;
+    private static final int WORLD_WIDTH = 40;
+    private static final int WORLD_HEIGHT = 20;
+    private static final int TILE_SIZE = 32;
+    private static final int VIEWPORT_WIDTH = 640;
+    private static final int VIEWPORT_HEIGHT = 480;
     private static final Image DIRT_TEXTURE = loadDirtTexture();
     private static final Image GRASS_TEXTURE = loadTexture("/textures/grass.png", "grass");
     private static final Image SAND_TEXTURE = loadTexture("/textures/sand.png", "sand");
@@ -145,7 +147,7 @@ public final class GameApplication {
     private void startNewWorld() {
         world = new World("Overworld", WORLD_WIDTH, WORLD_HEIGHT);
         world.generateWorld();
-        player = new Player("Steve", 1, WORLD_HEIGHT - 3 - Player.HEIGHT_IN_BLOCKS, 1.0, world);
+        player = new Player("Steve", 1, WORLD_HEIGHT - 5 - Player.HEIGHT_IN_BLOCKS, 1.0, world);
         for (String blockType : STARTING_BLOCKS) {
             Block startingBlock = new Block(0, 0, blockType, 1, true);
             for (int count = 0; count < Player.MAX_STACK_SIZE; count++) {
@@ -173,8 +175,9 @@ public final class GameApplication {
 
     private void showGameScreen() {
         WorldInteractionController interactions = new WorldInteractionController(world, player);
-        Canvas worldCanvas = new Canvas(world.getWidth() * TILE_SIZE, world.getHeight() * TILE_SIZE);
+        Canvas worldCanvas = new Canvas(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
         worldCanvas.setFocusTraversable(true);
+        double[] cameraOffset = new double[2];
         Button[] slotButtons = new Button[Player.INVENTORY_SLOT_COUNT];
         Rectangle[] slotIcons = new Rectangle[Player.INVENTORY_SLOT_COUNT];
         ImageView[] slotTextures = new ImageView[Player.INVENTORY_SLOT_COUNT];
@@ -240,7 +243,8 @@ public final class GameApplication {
                     + (swapSelection[0] == 0 ? "" : " | Choose a second slot to swap"));
         };
         Runnable refreshGame = () -> {
-            drawWorld(worldCanvas);
+            updateCamera(worldCanvas, cameraOffset);
+            drawWorld(worldCanvas, cameraOffset[0], cameraOffset[1]);
             refreshInventory.run();
         };
 
@@ -248,8 +252,8 @@ public final class GameApplication {
             if (event.getButton() != MouseButton.PRIMARY) {
                 return;
             }
-            int x = (int) (event.getX() / TILE_SIZE);
-            int y = (int) (event.getY() / TILE_SIZE);
+            int x = (int) ((event.getX() + cameraOffset[0]) / TILE_SIZE);
+            int y = (int) ((event.getY() + cameraOffset[1]) / TILE_SIZE);
             try {
                 statusDisplay.setText(interactions.clickCell(x, y));
             } catch (IllegalStateException | IllegalArgumentException | IndexOutOfBoundsException exception) {
@@ -376,7 +380,11 @@ public final class GameApplication {
                 () -> inventoryOpen[0]));
         stage.setScene(scene);
         physicsTimer = new Timeline(new KeyFrame(Duration.millis(200), event -> {
+            boolean worldChanged = world.updateLeafDecay();
             if (!inventoryOpen[0] && player.updatePhysics()) {
+                worldChanged = true;
+            }
+            if (worldChanged) {
                 refreshGame.run();
             }
         }));
@@ -385,10 +393,21 @@ public final class GameApplication {
         worldCanvas.requestFocus();
     }
 
-    private void drawWorld(Canvas canvas) {
+    private void updateCamera(Canvas canvas, double[] cameraOffset) {
+        double playerCenterX = (player.getXPosition() + 0.5) * TILE_SIZE;
+        double playerCenterY = (player.getYPosition() + Player.HEIGHT_IN_BLOCKS / 2.0) * TILE_SIZE;
+        double maxOffsetX = Math.max(0, world.getWidth() * TILE_SIZE - canvas.getWidth());
+        double maxOffsetY = Math.max(0, world.getHeight() * TILE_SIZE - canvas.getHeight());
+        cameraOffset[0] = Math.max(0, Math.min(maxOffsetX, playerCenterX - canvas.getWidth() / 2));
+        cameraOffset[1] = Math.max(0, Math.min(maxOffsetY, playerCenterY - canvas.getHeight() / 2));
+    }
+
+    private void drawWorld(Canvas canvas, double cameraX, double cameraY) {
         GraphicsContext graphics = canvas.getGraphicsContext2D();
         graphics.setFill(Color.web("#8ec9e8"));
         graphics.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
+        graphics.save();
+        graphics.translate(-cameraX, -cameraY);
 
         for (int y = 0; y < world.getHeight(); y++) {
             for (int x = 0; x < world.getWidth(); x++) {
@@ -451,6 +470,7 @@ public final class GameApplication {
         double playerY = player.getYPosition() * TILE_SIZE + 2;
         graphics.setImageSmoothing(false);
         graphics.drawImage(playerSprite, playerX, playerY, spriteWidth, spriteHeight);
+        graphics.restore();
     }
 
     private String hotbarSlotStyle(boolean selected) {
@@ -504,6 +524,7 @@ public final class GameApplication {
             case "door" -> "#8b642e";
             case "coal" -> "#383838";
             case "glass" -> "#b3e4e6";
+            case "white" -> "#ffffff";
             default -> "#a46bd1";
         };
     }
