@@ -17,25 +17,51 @@ class WorldInteractionControllerTest {
 
         assertEquals("Mined Stone at (1, 0).", controller.clickCell(1, 0));
         assertNull(world.getBlock(1, 0));
+        assertEquals("Cobblestone", player.getInventoryBlockType(1).orElseThrow());
         assertEquals(1, player.getInventoryBlockCount(1));
 
-        assertEquals("Placed Stone at (2, 0).", controller.clickCell(2, 0));
-        assertEquals("Stone", world.getBlock(2, 0).getBlockType());
+        assertEquals("Placed Cobblestone at (2, 0).", controller.clickCell(2, 0));
+        assertEquals("Cobblestone", world.getBlock(2, 0).getBlockType());
         assertEquals(3, world.getBlock(2, 0).getHardness());
         assertEquals(0, player.getInventoryBlockCount(1));
     }
 
     @Test
-    void rejectsPlacementOnPlayerAndClickOutsideWorld() {
-        World world = new World("Test World", 3, 3);
+    void rejectsPlacementOnEitherPlayerCellAndClickOutsideWorld() {
+        World world = new World("Test World", 3, 4);
         Player player = new Player("Alex", 1, 1, 1.0, world);
         player.collectBlock(new Block(0, 0, "Dirt", 1, true));
         WorldInteractionController controller = new WorldInteractionController(world, player);
 
         assertThrows(IllegalStateException.class, () -> controller.clickCell(1, 1));
+        assertThrows(IllegalStateException.class, () -> controller.clickCell(1, 2));
         assertEquals(1, player.getInventoryBlockCount(1));
         assertThrows(IndexOutOfBoundsException.class, () -> controller.clickCell(3, 0));
         assertThrows(IndexOutOfBoundsException.class, () -> controller.clickCell(-1, 0));
+    }
+
+    @Test
+    void allowsMiningAndPlacementWithinFourBlocksButRejectsActionsBeyondReach() {
+        World world = new World("Test World", 7, 5);
+        Player player = new Player("Alex", 1, 1, 1.0, world);
+        Block inRange = new Block(4, 1, "Stone", 1, true);
+        Block outOfRange = new Block(5, 1, "Stone", 1, true);
+        world.addBlock(inRange);
+        world.addBlock(outOfRange);
+        player.collectBlock(new Block(0, 0, "Dirt", 1, true));
+        WorldInteractionController controller = new WorldInteractionController(world, player);
+
+        assertEquals("Mined Stone at (4, 1).", controller.clickCell(4, 1));
+        assertEquals(1, player.getInventoryBlockCount(1));
+        assertThrows(IllegalStateException.class, () -> controller.clickCell(5, 1));
+        assertEquals(outOfRange, world.getBlock(5, 1));
+
+        assertEquals("Placed Dirt at (4, 2).", controller.clickCell(4, 2));
+        assertEquals(0, player.getInventoryBlockCount(1));
+        player.collectBlock(new Block(0, 0, "Dirt", 1, true));
+        assertThrows(IllegalStateException.class, () -> controller.clickCell(5, 2));
+        assertNull(world.getBlock(5, 2));
+        assertEquals(1, player.getInventoryBlockCount(1));
     }
 
     @Test
@@ -69,6 +95,6 @@ class WorldInteractionControllerTest {
 
         assertThrows(IllegalStateException.class, () -> controller.clickCell(1, 1));
         assertEquals(stone, world.getBlock(1, 1));
-        assertEquals(9, player.getOccupiedInventorySlotCount());
+        assertEquals(Player.INVENTORY_SLOT_COUNT, player.getOccupiedInventorySlotCount());
     }
 }

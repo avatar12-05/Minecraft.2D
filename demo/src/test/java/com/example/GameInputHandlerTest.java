@@ -10,21 +10,31 @@ import org.junit.jupiter.api.Test;
 
 class GameInputHandlerTest {
     @Test
-    void wasdMovesPlayerAndStopsAtSolidBlocks() {
-        World world = new World("Test World", 5, 5);
-        world.addBlock(new Block(3, 2, "Stone", 1, true));
-        Player player = new Player("Alex", 2, 2, 1.0, world);
+    void horizontalKeysMoveAndSpaceJumpsWhileVerticalKeysDoNotMove() {
+        World world = new World("Test World", 5, 8);
+        world.addBlock(new Block(3, 5, "Stone", 1, true));
+        world.addBlock(new Block(1, 7, "Stone", 1, true));
+        Player player = new Player("Alex", 2, 5, 1.0, world);
         GameInputHandler handler = new GameInputHandler(player, () -> { });
 
         handler.handle(keyPressed(KeyCode.D));
-        assertEquals("Alex at (2, 2)", player.getPosition());
+        assertEquals("Alex at (2, 5)", player.getPosition());
+
+        handler.handle(keyPressed(KeyCode.A));
+        assertEquals("Alex at (1, 5)", player.getPosition());
 
         handler.handle(keyPressed(KeyCode.W));
-        assertEquals("Alex at (2, 1)", player.getPosition());
-        handler.handle(keyPressed(KeyCode.A));
-        assertEquals("Alex at (1, 1)", player.getPosition());
+        assertEquals(Player.FacingDirection.BACK, player.getFacingDirection());
+        assertEquals("Alex at (1, 5)", player.getPosition());
         handler.handle(keyPressed(KeyCode.S));
-        assertEquals("Alex at (1, 2)", player.getPosition());
+        assertEquals(Player.FacingDirection.FRONT, player.getFacingDirection());
+        assertEquals("Alex at (1, 5)", player.getPosition());
+
+        handler.handle(keyPressed(KeyCode.SPACE));
+        assertEquals("Alex at (1, 4)", player.getPosition());
+        player.updatePhysics();
+        player.updatePhysics();
+        assertEquals("Alex at (1, 5)", player.getPosition());
     }
 
     @Test
@@ -43,7 +53,7 @@ class GameInputHandlerTest {
             KeyCode.NUMPAD7, KeyCode.NUMPAD8, KeyCode.NUMPAD9
         };
 
-        for (int i = 0; i < Player.INVENTORY_SLOT_COUNT; i++) {
+        for (int i = 0; i < Player.HOTBAR_SLOT_COUNT; i++) {
             KeyEvent digitEvent = keyPressed(digitKeys[i]);
             handler.handle(digitEvent);
             assertEquals(i + 1, player.getSelectedInventorySlot());
@@ -56,6 +66,34 @@ class GameInputHandlerTest {
         }
 
         assertEquals(18, refreshCount[0]);
+    }
+
+    @Test
+    void eOpensAndClosesInventoryAndMovementPausesWhileOpen() {
+        World world = new World("Test World", 5, 5);
+        Player player = new Player("Alex", 2, 2, 1.0, world);
+        boolean[] inventoryOpen = {false};
+        int[] refreshCount = {0};
+        GameInputHandler handler = new GameInputHandler(
+                player,
+                () -> refreshCount[0]++,
+                () -> inventoryOpen[0] = !inventoryOpen[0],
+                () -> inventoryOpen[0] = false,
+                () -> inventoryOpen[0]);
+
+        KeyEvent openEvent = keyPressed(KeyCode.E);
+        handler.handle(openEvent);
+        assertTrue(inventoryOpen[0]);
+        assertTrue(openEvent.isConsumed());
+
+        handler.handle(keyPressed(KeyCode.D));
+        assertEquals("Alex at (2, 2)", player.getPosition());
+
+        KeyEvent closeEvent = keyPressed(KeyCode.ESCAPE);
+        handler.handle(closeEvent);
+        assertFalse(inventoryOpen[0]);
+        assertTrue(closeEvent.isConsumed());
+        assertEquals(2, refreshCount[0]);
     }
 
     @Test

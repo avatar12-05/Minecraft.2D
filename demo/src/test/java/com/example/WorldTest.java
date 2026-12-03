@@ -11,14 +11,26 @@ import org.junit.jupiter.api.Test;
 
 class WorldTest {
     @Test
-    void generatesTwoLayersOfTerrain() {
+    void generatesGrassDirtAndOneStoneLayer() {
         World world = new World("Test World", 3, 4);
 
         world.generateWorld();
 
-        assertNull(world.getBlock(1, 1));
-        assertEquals("Grass", world.getBlock(1, 2).getBlockType());
-        assertEquals("Dirt", world.getBlock(1, 3).getBlockType());
+        assertNull(world.getBlock(1, 0));
+        assertEquals("Grass", world.getBlock(1, 1).getBlockType());
+        assertEquals("Dirt", world.getBlock(1, 2).getBlockType());
+        assertEquals("Stone", world.getBlock(1, 3).getBlockType());
+    }
+
+    @Test
+    void generatesAsManyTerrainLayersAsSmallWorldCanHold() {
+        World world = new World("Small World", 2, 3);
+
+        world.generateWorld();
+
+        assertEquals("Grass", world.getBlock(0, 0).getBlockType());
+        assertEquals("Dirt", world.getBlock(0, 1).getBlockType());
+        assertEquals("Stone", world.getBlock(0, 2).getBlockType());
     }
 
     @Test
@@ -54,6 +66,17 @@ class WorldTest {
         assertThrows(IndexOutOfBoundsException.class, () -> world.getBlock(-1, 0));
         assertThrows(IndexOutOfBoundsException.class, () -> world.removeBlock(3, 0));
         assertThrows(NullPointerException.class, () -> world.checkCollision(null));
+    }
+
+    @Test
+    void detectsCollisionInEitherCellOfTwoBlockTallPlayer() {
+        World world = new World("Test World", 3, 4);
+        Player player = new Player("Alex", 1, 1, 1.0, world);
+
+        assertFalse(world.checkCollision(player));
+        world.addBlock(new Block(1, 2, "Stone", 1, true));
+
+        assertTrue(world.checkCollision(player));
     }
 
     @Test

@@ -6,6 +6,10 @@ import java.util.Objects;
  * Applies mining or placement actions to a world cell.
  */
 public final class WorldInteractionController {
+    private static final int INTERACTION_RANGE_BLOCKS = 4;
+    private static final double INTERACTION_RANGE_SQUARED =
+            INTERACTION_RANGE_BLOCKS * INTERACTION_RANGE_BLOCKS;
+
     private final World world;
     private final Player player;
 
@@ -33,15 +37,38 @@ public final class WorldInteractionController {
      */
     public String clickCell(int x, int y) {
         Block block = world.getBlock(x, y);
+        if (!isWithinReach(x, y)) {
+            throw new IllegalStateException(
+                    "Blocks must be within " + INTERACTION_RANGE_BLOCKS + " blocks to mine or place.");
+        }
         if (block != null) {
             player.breakBlock(block);
             return "Mined " + block.getBlockType() + " at (" + x + ", " + y + ").";
         }
-        if (x == player.getXPosition() && y == player.getYPosition()) {
-            throw new IllegalStateException("Cannot place a block where the player is standing.");
+        int placementHeight = player.getInventoryBlockType(player.getSelectedInventorySlot())
+                .filter("Door"::equalsIgnoreCase)
+                .map(type -> 2)
+                .orElse(1);
+        for (int offset = 0; offset < placementHeight; offset++) {
+            int placementY = y + offset;
+            if (x == player.getXPosition()
+                    && placementY >= player.getYPosition()
+                    && placementY < player.getYPosition() + Player.HEIGHT_IN_BLOCKS) {
+                throw new IllegalStateException("Cannot place a block where the player is standing.");
+            }
         }
 
         player.placeBlock(world, x, y);
         return "Placed " + world.getBlock(x, y).getBlockType() + " at (" + x + ", " + y + ").";
+    }
+
+    private boolean isWithinReach(int x, int y) {
+        double playerCenterX = player.getXPosition() + 0.5;
+        double playerCenterY = player.getYPosition() + Player.HEIGHT_IN_BLOCKS / 2.0;
+        double blockCenterX = x + 0.5;
+        double blockCenterY = y + 0.5;
+        double deltaX = blockCenterX - playerCenterX;
+        double deltaY = blockCenterY - playerCenterY;
+        return deltaX * deltaX + deltaY * deltaY <= INTERACTION_RANGE_SQUARED;
     }
 }

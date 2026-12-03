@@ -63,6 +63,11 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
+                            <!-- JavaFX presentation code is covered by compilation, not JavaFX tests. -->
+                            <excludes>
+                                <exclude>**/App.class</exclude>
+                                <exclude>**/GameApplication.class</exclude>
+                            </excludes>
                             <rules>
                                 <rule>
                                     <element>BUNDLE</element>
@@ -114,7 +119,7 @@
                     <execution>
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>com.example.Main</mainClass>
+                            <mainClass>com.example.App</mainClass>
                         </configuration>
                     </execution>
                 </executions>
