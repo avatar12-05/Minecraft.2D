@@ -70,9 +70,18 @@ public class Block {
 
     /**
      * Marks this block as non-solid.
+     *
+     * @throws IllegalStateException if this block is indestructible
      */
     public void breakBlock() {
+        if (isIndestructible()) {
+            throw new IllegalStateException(blockType + " is indestructible.");
+        }
         solid = false;
+    }
+
+    boolean isIndestructible() {
+        return "bedrock".equalsIgnoreCase(blockType) || "white".equalsIgnoreCase(blockType);
     }
 
     int getXPosition() {

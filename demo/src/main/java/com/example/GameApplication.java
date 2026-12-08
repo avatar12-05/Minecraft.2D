@@ -1,8 +1,8 @@
 package com.example;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
-import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -10,12 +10,12 @@ import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.Cursor;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyEvent;
@@ -23,12 +23,9 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.layout.Background;
-import javafx.scene.layout.BackgroundFill;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.CornerRadii;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -48,13 +45,20 @@ public final class GameApplication {
     private static final int TILE_SIZE = 32;
     private static final int VIEWPORT_WIDTH = 640;
     private static final int VIEWPORT_HEIGHT = 480;
-    private static final Image DIRT_TEXTURE = loadDirtTexture();
+    private static final String PIXEL_FONT_STYLE =
+            "-fx-font-family: 'Press Start 2P'; -fx-font-size: 8px;";
+    private static final Font PIXEL_FONT = loadPixelFont();
+    private static final Color GRID_COLOR = Color.rgb(220, 225, 230, 0.18);
+    private static final Image INTRO_IMAGE = loadTexture("/textures/intro.png", "intro screen");
+    private static final Image DIRT_TEXTURE = loadTexture("/textures/dirt.png", "dirt");
     private static final Image GRASS_TEXTURE = loadTexture("/textures/grass.png", "grass");
     private static final Image SAND_TEXTURE = loadTexture("/textures/sand.png", "sand");
     private static final Image STONE_TEXTURE = loadTexture("/textures/stone.png", "stone");
     private static final Image COBBLESTONE_TEXTURE = loadTexture(
             "/textures/cobblestone.png", "cobblestone");
     private static final Image COAL_TEXTURE = loadTexture("/textures/coal.png", "coal");
+    private static final Image IRON_ORE_TEXTURE = loadTexture("/textures/iron-ore.png", "iron ore");
+    private static final Image BEDROCK_TEXTURE = loadTexture("/textures/bedrock.png", "bedrock");
     private static final Image GLASS_TEXTURE = loadTexture("/textures/glass.png", "glass");
     private static final Image WOOD_PLANKS_TEXTURE = loadTexture(
             "/textures/wood-planks.png", "wood planks");
@@ -66,33 +70,25 @@ public final class GameApplication {
     private static final Image PLAYER_BACK = loadTexture("/textures/player-back.png", "player back");
     private static final Image PLAYER_LEFT = loadTexture("/textures/player-left.png", "player left");
     private static final Image PLAYER_RIGHT = loadTexture("/textures/player-right.png", "player right");
-    private static final Path SAVE_PATH = Path.of(
-            System.getProperty("user.home"), ".minecraft2d", "saved-world.properties");
     private static final String[] STARTING_BLOCKS = {
-        "Dirt", "Stone", "Grass", "Sand", "Wood Planks", "Coal", "Glass", "Striped Wood", "Leaves", "Door"
+        "Dirt", "Stone", "Grass", "Sand", "Wood Planks", "Cobblestone", "Door",
+        "Glass", "Striped Wood", "Leaves", "Coal", "Iron Ore"
     };
 
-    private final WorldSaveStore saveStore = new WorldSaveStore(SAVE_PATH);
     private Stage stage;
     private World world;
     private Player player;
     private Timeline physicsTimer;
 
-    /**
-     * Creates the application.
-     */
-    public GameApplication() {
-    }
-
     void show(Stage stage) {
         this.stage = stage;
         stage.setTitle("Minecraft 2D");
-        stage.setOnCloseRequest(event -> saveBeforeClose(event));
         showHomeScreen();
         stage.show();
     }
 
     private void showHomeScreen() {
+        stage.setFullScreen(false);
         if (physicsTimer != null) {
             physicsTimer.stop();
             physicsTimer = null;
@@ -100,33 +96,31 @@ public final class GameApplication {
         world = null;
         player = null;
 
-        Label title = new Label("MINECRAFT 2D");
-        title.setTextFill(Color.WHITESMOKE);
-        title.setFont(Font.font("System", FontWeight.EXTRA_BOLD, 38));
-
         Label subtitle = new Label("WORLD SELECT");
-        subtitle.setTextFill(Color.LIGHTGRAY);
-        subtitle.setFont(Font.font("System", FontWeight.BOLD, 14));
+        subtitle.setTextFill(Color.WHITE);
+        subtitle.setFont(Font.font(PIXEL_FONT.getFamily(), FontWeight.BOLD, 14));
 
         Button newWorldButton = menuButton("New World");
         newWorldButton.setOnAction(event -> startNewWorld());
 
-        Button savedWorldButton = menuButton("Saved World");
-        savedWorldButton.setDisable(!saveStore.hasSavedWorld());
-        savedWorldButton.setOnAction(event -> loadSavedWorld());
-
         Button quitButton = menuButton("Quit Game");
         quitButton.setOnAction(event -> stage.close());
 
-        VBox menu = new VBox(12, title, subtitle, newWorldButton, savedWorldButton, quitButton);
+        VBox menu = new VBox(12, subtitle, newWorldButton, quitButton);
         menu.setAlignment(Pos.CENTER);
-        menu.setPadding(new Insets(30));
+        menu.setPadding(new Insets(20));
+        menu.setMaxWidth(380);
 
-        StackPane root = new StackPane(menu);
-        root.setBackground(new Background(new BackgroundFill(
-                Color.web("#252d45"), CornerRadii.EMPTY, Insets.EMPTY)));
+        ImageView introBackground = new ImageView(INTRO_IMAGE);
+        introBackground.setPreserveRatio(false);
+        StackPane root = new StackPane(introBackground, menu);
+        root.setStyle(PIXEL_FONT_STYLE);
+        introBackground.fitWidthProperty().bind(root.widthProperty());
+        introBackground.fitHeightProperty().bind(root.heightProperty());
+        StackPane.setAlignment(menu, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(menu, new Insets(0, 0, 20, 0));
 
-        stage.setScene(new Scene(root, 640, 440));
+        stage.setScene(new Scene(root, 900, 506));
     }
 
     private Button menuButton(String text) {
@@ -136,7 +130,7 @@ public final class GameApplication {
         button.setStyle(
                 "-fx-background-color: #9b9b9b;"
                 + "-fx-text-fill: white;"
-                + "-fx-font-size: 16px;"
+                + "-fx-font-size: 10px;"
                 + "-fx-font-weight: bold;"
                 + "-fx-background-radius: 2;"
                 + "-fx-border-color: #dedede #545454 #545454 #dedede;"
@@ -157,26 +151,11 @@ public final class GameApplication {
         showGameScreen();
     }
 
-    private void loadSavedWorld() {
-        try {
-            Optional<WorldSaveStore.SavedGame> savedGame = saveStore.load();
-            if (savedGame.isEmpty()) {
-                showError("No saved world is available.", new IOException("Create a world first."));
-                showHomeScreen();
-                return;
-            }
-            world = savedGame.get().world();
-            player = savedGame.get().player();
-            showGameScreen();
-        } catch (IOException exception) {
-            showError("The saved world could not be loaded.", exception);
-        }
-    }
-
     private void showGameScreen() {
         WorldInteractionController interactions = new WorldInteractionController(world, player);
         Canvas worldCanvas = new Canvas(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
         worldCanvas.setFocusTraversable(true);
+        worldCanvas.setCursor(Cursor.CROSSHAIR);
         double[] cameraOffset = new double[2];
         Button[] slotButtons = new Button[Player.INVENTORY_SLOT_COUNT];
         Rectangle[] slotIcons = new Rectangle[Player.INVENTORY_SLOT_COUNT];
@@ -197,22 +176,29 @@ public final class GameApplication {
                 + "-fx-border-color: #080808;"
                 + "-fx-border-width: 2px;");
         Label inventoryTitle = new Label("Inventory - press E or Esc to close");
-        inventoryTitle.setStyle("-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #252525;");
+        inventoryTitle.setStyle("-fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #252525;");
         StackPane inventoryPanel = new StackPane();
         inventoryPanel.setPadding(new Insets(12));
         inventoryPanel.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        inventoryPanel.setStyle(
-                "-fx-background-color: #eeeeee;"
-                + "-fx-border-color: #ffffff #555555 #555555 #ffffff;"
-                + "-fx-border-width: 3px;");
-        Region inventoryShade = new Region();
-        inventoryShade.setStyle("-fx-background-color: rgba(0, 0, 0, 0.55);");
-        StackPane inventoryOverlay = new StackPane(inventoryShade, inventoryPanel);
-        inventoryOverlay.setPickOnBounds(true);
-        StackPane gameView = new StackPane(new StackPane(worldCanvas));
+        inventoryPanel.setStyle("-fx-background-color: transparent; -fx-border-color: transparent;");
+        StackPane gameView = new StackPane(worldCanvas);
         gameView.setAlignment(Pos.CENTER);
+        gameView.setPadding(new Insets(4));
+        gameView.setStyle("-fx-border-color: white; -fx-border-width: 4px; -fx-background-color: white;");
+        StackPane.setAlignment(inventoryPanel, Pos.BOTTOM_CENTER);
+        StackPane.setMargin(inventoryPanel, new Insets(0, 0, 8, 0));
         boolean[] inventoryOpen = {false};
         int[] swapSelection = {0};
+        int[] hoveredCellX = {-1};
+        int[] hoveredCellY = {-1};
+        boolean[] primaryButtonHeld = {false};
+        boolean[] suppressNextClick = {false};
+        Block[] miningTarget = {null};
+        int[] miningTargetX = {-1};
+        int[] miningTargetY = {-1};
+        long[] miningStartedAtNanos = {0};
+        long[] miningDurationNanos = {0};
+        Timeline[] miningTimeline = {null};
 
         Runnable refreshInventory = () -> {
             for (int slot = 1; slot <= Player.INVENTORY_SLOT_COUNT; slot++) {
@@ -245,16 +231,148 @@ public final class GameApplication {
         Runnable refreshGame = () -> {
             updateCamera(worldCanvas, cameraOffset);
             drawWorld(worldCanvas, cameraOffset[0], cameraOffset[1]);
+            if (!inventoryOpen[0]
+                    && world.isValidPosition(hoveredCellX[0], hoveredCellY[0])
+                    && world.getBlock(hoveredCellX[0], hoveredCellY[0]) != null) {
+                GraphicsContext graphics = worldCanvas.getGraphicsContext2D();
+                graphics.save();
+                graphics.setStroke(Color.rgb(255, 255, 255, 0.7));
+                graphics.setLineWidth(1);
+                graphics.strokeRect(
+                        hoveredCellX[0] * TILE_SIZE - cameraOffset[0] + 1,
+                        hoveredCellY[0] * TILE_SIZE - cameraOffset[1] + 1,
+                        TILE_SIZE - 2,
+                        TILE_SIZE - 2);
+                graphics.restore();
+            }
             refreshInventory.run();
         };
+        javafx.event.EventHandler<MouseEvent> updateHoveredCell = event -> {
+            int x = (int) ((event.getX() + cameraOffset[0]) / TILE_SIZE);
+            int y = (int) ((event.getY() + cameraOffset[1]) / TILE_SIZE);
+            if (hoveredCellX[0] != x || hoveredCellY[0] != y) {
+                hoveredCellX[0] = x;
+                hoveredCellY[0] = y;
+                refreshGame.run();
+            }
+        };
+        worldCanvas.addEventHandler(MouseEvent.MOUSE_MOVED, updateHoveredCell);
+        Runnable cancelMining = () -> {
+            if (miningTimeline[0] != null) {
+                miningTimeline[0].stop();
+                miningTimeline[0] = null;
+            }
+            if (miningTarget[0] != null) {
+                miningTarget[0] = null;
+                primaryButtonHeld[0] = false;
+                statusDisplay.setText("Mining canceled.");
+            }
+        };
+        Runnable completeMining = () -> {
+            Block target = miningTarget[0];
+            if (target == null) {
+                return;
+            }
+            int x = miningTargetX[0];
+            int y = miningTargetY[0];
+            if (miningTimeline[0] != null) {
+                miningTimeline[0].stop();
+                miningTimeline[0] = null;
+            }
+            miningTarget[0] = null;
+            primaryButtonHeld[0] = false;
+            try {
+                if (world.getBlock(x, y) != target) {
+                    statusDisplay.setText("Mining canceled.");
+                } else {
+                    statusDisplay.setText(interactions.clickCell(x, y));
+                }
+            } catch (IllegalStateException | IllegalArgumentException | IndexOutOfBoundsException exception) {
+                statusDisplay.setText(exception.getMessage());
+            }
+            refreshGame.run();
+        };
+        worldCanvas.addEventHandler(MouseEvent.MOUSE_PRESSED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY) {
+                return;
+            }
+            worldCanvas.requestFocus();
+            suppressNextClick[0] = false;
+            int x = (int) ((event.getX() + cameraOffset[0]) / TILE_SIZE);
+            int y = (int) ((event.getY() + cameraOffset[1]) / TILE_SIZE);
+            try {
+                Block block = world.getBlock(x, y);
+                if (block == null) {
+                    return;
+                }
+                suppressNextClick[0] = true;
+                long miningMillis = interactions.getMiningDurationMillis(x, y);
+                if (miningMillis == 0) {
+                    statusDisplay.setText(interactions.clickCell(x, y));
+                    refreshGame.run();
+                    return;
+                }
 
+                primaryButtonHeld[0] = true;
+                miningTarget[0] = block;
+                miningTargetX[0] = x;
+                miningTargetY[0] = y;
+                miningStartedAtNanos[0] = System.nanoTime();
+                miningDurationNanos[0] = miningMillis * 1_000_000;
+                statusDisplay.setText(
+                        "Hold left click to mine " + block.getBlockType() + " for "
+                        + miningMillis / 1_000 + " seconds.");
+                miningTimeline[0] = new Timeline(new KeyFrame(
+                        Duration.millis(miningMillis),
+                        completionEvent -> completeMining.run()));
+                miningTimeline[0].play();
+            } catch (IllegalStateException | IllegalArgumentException | IndexOutOfBoundsException exception) {
+                suppressNextClick[0] = true;
+                statusDisplay.setText(exception.getMessage());
+            }
+            refreshGame.run();
+        });
+        worldCanvas.addEventHandler(MouseEvent.MOUSE_RELEASED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY || miningTarget[0] == null) {
+                return;
+            }
+            if (System.nanoTime() - miningStartedAtNanos[0] >= miningDurationNanos[0]) {
+                completeMining.run();
+            } else {
+                cancelMining.run();
+            }
+        });
+        worldCanvas.addEventHandler(MouseEvent.MOUSE_DRAGGED, event -> {
+            updateHoveredCell.handle(event);
+            if (primaryButtonHeld[0]
+                    && ((int) ((event.getX() + cameraOffset[0]) / TILE_SIZE) != miningTargetX[0]
+                            || (int) ((event.getY() + cameraOffset[1]) / TILE_SIZE) != miningTargetY[0])) {
+                cancelMining.run();
+            }
+        });
+        worldCanvas.addEventHandler(MouseEvent.MOUSE_EXITED, event -> {
+            hoveredCellX[0] = -1;
+            hoveredCellY[0] = -1;
+            if (primaryButtonHeld[0]) {
+                cancelMining.run();
+            }
+            refreshGame.run();
+        });
         worldCanvas.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
             if (event.getButton() != MouseButton.PRIMARY) {
                 return;
             }
+            if (suppressNextClick[0]) {
+                suppressNextClick[0] = false;
+                return;
+            }
+            worldCanvas.requestFocus();
             int x = (int) ((event.getX() + cameraOffset[0]) / TILE_SIZE);
             int y = (int) ((event.getY() + cameraOffset[1]) / TILE_SIZE);
             try {
+                if (world.getBlock(x, y) != null) {
+                    return;
+                }
                 statusDisplay.setText(interactions.clickCell(x, y));
             } catch (IllegalStateException | IllegalArgumentException | IndexOutOfBoundsException exception) {
                 statusDisplay.setText(exception.getMessage());
@@ -284,9 +402,7 @@ public final class GameApplication {
             countLabel.setStyle(
                     "-fx-text-fill: white;"
                     + "-fx-font-size: 9px;"
-                    + "-fx-font-weight: bold;"
-                    + "-fx-background-color: rgba(0, 0, 0, 0.75);"
-                    + "-fx-padding: 0 2 0 2;");
+                    + "-fx-font-weight: bold;");
 
             StackPane slotGraphic = new StackPane(blockIcon, textureIcon, slotNumber, countLabel);
             slotGraphic.setMinSize(38, 38);
@@ -328,26 +444,27 @@ public final class GameApplication {
         }
         refreshGame.run();
 
-        Button saveMenuButton = new Button("Save and return to menu");
-        saveMenuButton.setOnAction(event -> saveAndReturnToMenu());
-
         Button quitButton = new Button("Quit Game");
         quitButton.setOnAction(event -> stage.close());
 
-        Label instructions = new Label(
-                "A/D: move | W/S: face back/front | Space: jump | E: inventory | Click tiles to mine/place | 1-9: select");
-        instructions.setWrapText(true);
-        HBox actions = new HBox(8, saveMenuButton, quitButton);
+        HBox actions = new HBox(8, quitButton);
         actions.setAlignment(Pos.CENTER_RIGHT);
-        VBox header = new VBox(8, instructions, selectedDisplay, statusDisplay, actions);
+        selectedDisplay.setTextFill(Color.BLACK);
+        statusDisplay.setTextFill(Color.BLACK);
+        selectedDisplay.setMouseTransparent(true);
+        statusDisplay.setMouseTransparent(true);
+        VBox controls = new VBox(6, selectedDisplay, statusDisplay, actions);
+        controls.setAlignment(Pos.CENTER_RIGHT);
+        controls.setPickOnBounds(false);
 
+        VBox bottomBar = new VBox(6, hotbar, controls);
+        bottomBar.setAlignment(Pos.CENTER);
         BorderPane root = new BorderPane();
         root.setPadding(new Insets(16));
-        root.setTop(header);
+        root.setStyle(PIXEL_FONT_STYLE);
         root.setCenter(gameView);
-        root.setBottom(hotbar);
-        BorderPane.setAlignment(hotbar, Pos.CENTER);
-        BorderPane.setMargin(hotbar, new Insets(12, 0, 0, 0));
+        root.setBottom(bottomBar);
+        BorderPane.setMargin(bottomBar, new Insets(12, 0, 0, 0));
 
         Consumer<Boolean> setInventoryVisible = visible -> {
             if (inventoryOpen[0] == visible) {
@@ -356,22 +473,22 @@ public final class GameApplication {
             inventoryOpen[0] = visible;
             swapSelection[0] = 0;
             if (visible) {
-                root.setBottom(null);
+                bottomBar.getChildren().remove(hotbar);
                 inventoryPanel.getChildren().setAll(
                         new VBox(10, inventoryTitle, storageSlots, hotbar));
-                gameView.getChildren().add(inventoryOverlay);
+                gameView.getChildren().add(inventoryPanel);
             } else {
-                gameView.getChildren().remove(inventoryOverlay);
+                gameView.getChildren().remove(inventoryPanel);
                 VBox inventoryContents = (VBox) inventoryPanel.getChildren().get(0);
                 inventoryContents.getChildren().clear();
                 inventoryPanel.getChildren().clear();
-                root.setBottom(hotbar);
+                bottomBar.getChildren().add(0, hotbar);
             }
             refreshGame.run();
         };
         Runnable toggleInventory = () -> setInventoryVisible.accept(!inventoryOpen[0]);
 
-        Scene scene = new Scene(root, 760, 760);
+        Scene scene = new Scene(root);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, new GameInputHandler(
                 player,
                 refreshGame,
@@ -379,6 +496,8 @@ public final class GameApplication {
                 () -> setInventoryVisible.accept(false),
                 () -> inventoryOpen[0]));
         stage.setScene(scene);
+        stage.setFullScreen(false);
+        stage.setMaximized(false);
         physicsTimer = new Timeline(new KeyFrame(Duration.millis(200), event -> {
             boolean worldChanged = world.updateLeafDecay();
             if (!inventoryOpen[0] && player.updatePhysics()) {
@@ -417,7 +536,7 @@ public final class GameApplication {
                             && y > 0
                             && world.getBlock(x, y - 1) != null
                             && "door".equalsIgnoreCase(world.getBlock(x, y - 1).getBlockType())) {
-                        graphics.setStroke(Color.rgb(35, 45, 50, 0.55));
+                        graphics.setStroke(GRID_COLOR);
                         graphics.strokeRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
                         continue;
                     }
@@ -434,7 +553,7 @@ public final class GameApplication {
                                 TILE_SIZE,
                                 TILE_SIZE * 2);
                         graphics.setGlobalAlpha(1);
-                        graphics.setStroke(Color.rgb(35, 45, 50, 0.55));
+                        graphics.setStroke(GRID_COLOR);
                         graphics.strokeRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
                         continue;
                     }
@@ -453,7 +572,7 @@ public final class GameApplication {
                         graphics.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
                     }
                 }
-                graphics.setStroke(Color.rgb(35, 45, 50, 0.55));
+                graphics.setStroke(GRID_COLOR);
                 graphics.strokeRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
             }
         }
@@ -482,8 +601,20 @@ public final class GameApplication {
                 + "-fx-padding: 1px;";
     }
 
-    private static Image loadDirtTexture() {
-        return loadTexture("/textures/dirt.png", "dirt");
+    private static Font loadPixelFont() {
+        try (InputStream fontStream = GameApplication.class.getResourceAsStream(
+                "/fonts/PressStart2P-Regular.ttf")) {
+            if (fontStream == null) {
+                throw new IllegalStateException("The pixel font resource could not be found.");
+            }
+            Font font = Font.loadFont(fontStream, 8);
+            if (font == null) {
+                throw new IllegalStateException("The pixel font resource could not be loaded.");
+            }
+            return font;
+        } catch (IOException exception) {
+            throw new IllegalStateException("The pixel font resource could not be loaded.", exception);
+        }
     }
 
     private static Image loadTexture(String resourcePath, String textureName) {
@@ -502,6 +633,8 @@ public final class GameApplication {
             case "stone" -> Optional.of(STONE_TEXTURE);
             case "cobblestone" -> Optional.of(COBBLESTONE_TEXTURE);
             case "coal" -> Optional.of(COAL_TEXTURE);
+            case "iron ore" -> Optional.of(IRON_ORE_TEXTURE);
+            case "bedrock" -> Optional.of(BEDROCK_TEXTURE);
             case "glass" -> Optional.of(GLASS_TEXTURE);
             case "wood planks" -> Optional.of(WOOD_PLANKS_TEXTURE);
             case "striped wood" -> Optional.of(STRIPED_WOOD_TEXTURE);
@@ -523,38 +656,12 @@ public final class GameApplication {
             case "leaves" -> "#328220";
             case "door" -> "#8b642e";
             case "coal" -> "#383838";
+            case "iron ore" -> "#888b8d";
+            case "bedrock" -> "#333333";
             case "glass" -> "#b3e4e6";
             case "white" -> "#ffffff";
             default -> "#a46bd1";
         };
     }
 
-    private void saveAndReturnToMenu() {
-        try {
-            saveStore.save(world, player);
-            showHomeScreen();
-        } catch (IOException exception) {
-            showError("The world could not be saved.", exception);
-        }
-    }
-
-    private void saveBeforeClose(javafx.stage.WindowEvent event) {
-        if (world == null || player == null) {
-            return;
-        }
-        try {
-            saveStore.save(world, player);
-        } catch (IOException exception) {
-            event.consume();
-            showError("The world could not be saved before quitting.", exception);
-        }
-    }
-
-    private void showError(String header, Exception exception) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("Minecraft 2D");
-        alert.setHeaderText(header);
-        alert.setContentText(exception.getMessage());
-        alert.showAndWait();
-    }
 }

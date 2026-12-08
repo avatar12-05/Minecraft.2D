@@ -38,6 +38,30 @@ class GameInputHandlerTest {
     }
 
     @Test
+    void slowsRepeatedHorizontalMovement() {
+        Player player = new Player("Alex", 1, 1, 1.0, new World("Test World", 6, 4));
+        long[] now = {0L};
+        GameInputHandler handler = new GameInputHandler(
+                player,
+                () -> { },
+                () -> { },
+                () -> { },
+                () -> false,
+                () -> now[0]);
+
+        handler.handle(keyPressed(KeyCode.D));
+        assertEquals("Alex at (2, 1)", player.getPosition());
+
+        now[0] = 100_000_000L;
+        handler.handle(keyPressed(KeyCode.D));
+        assertEquals("Alex at (2, 1)", player.getPosition());
+
+        now[0] = 200_000_000L;
+        handler.handle(keyPressed(KeyCode.D));
+        assertEquals("Alex at (3, 1)", player.getPosition());
+    }
+
+    @Test
     void numberKeysSelectInventorySlots() {
         Player player = new Player("Alex", 0, 0, 1.0, new World("Test World", 3, 3));
         int[] refreshCount = {0};

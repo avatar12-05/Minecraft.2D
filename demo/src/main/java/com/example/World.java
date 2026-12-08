@@ -80,26 +80,43 @@ public class World {
     }
 
     /**
-     * Generates a grass and dirt surface with hills over stone and coal-bearing lower layers.
+     * Generates a grass and dirt surface with stone and ore deposits above a bedrock floor.
      */
     public void generateWorld() {
         int groundDepth = Math.min(5, height);
         int baseSurfaceY = height - groundDepth;
         for (int x = 0; x < width; x++) {
             int surfaceY = Math.max(0, baseSurfaceY - hillHeightAt(x));
-            for (int y = surfaceY; y < height; y++) {
+            for (int y = surfaceY; y < height - 1; y++) {
                 int depth = y - surfaceY;
                 String type = switch (depth) {
                     case 0 -> "Grass";
                     case 1 -> "Dirt";
-                    default -> depth >= 3 && y >= height - 2
-                            && ThreadLocalRandom.current().nextInt(5) == 0 ? "Coal" : "Stone";
+                    default -> depth >= 2 && y >= height - 3
+                            ? bottomLayerOreType()
+                            : "Stone";
                 };
                 blocks[x][y] = new Block(x, y, type, 1, true);
             }
         }
         generateClouds(height - groundDepth);
         generateTrees(baseSurfaceY);
+        ensureBedrockFloor();
+    }
+
+    void ensureBedrockFloor() {
+        int y = height - 1;
+        for (int x = 0; x < width; x++) {
+            blocks[x][y] = new Block(x, y, "Bedrock", 1, true);
+        }
+    }
+
+    private String bottomLayerOreType() {
+        int oreRoll = ThreadLocalRandom.current().nextInt(10);
+        if (oreRoll == 0) {
+            return "Iron Ore";
+        }
+        return oreRoll == 1 ? "Coal" : "Stone";
     }
 
     private int hillHeightAt(int x) {
