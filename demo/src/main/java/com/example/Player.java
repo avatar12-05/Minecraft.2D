@@ -9,9 +9,13 @@ import java.util.Optional;
 public class Player {
     /** The direction the player is currently facing. */
     public enum FacingDirection {
+        /** Facing toward the viewer. */
         FRONT,
+        /** Facing away from the viewer. */
         BACK,
+        /** Facing left. */
         LEFT,
+        /** Facing right. */
         RIGHT
     }
 

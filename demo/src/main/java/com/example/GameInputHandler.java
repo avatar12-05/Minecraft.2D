@@ -42,6 +42,7 @@ public final class GameInputHandler implements EventHandler<KeyEvent> {
      * @param toggleInventory callback to toggle the inventory
      * @param closeInventory callback to close the inventory
      * @param inventoryOpen indicates whether the inventory is visible
+     * @throws NullPointerException if any argument is {@code null}
      */
     public GameInputHandler(
             Player player,
@@ -67,6 +68,12 @@ public final class GameInputHandler implements EventHandler<KeyEvent> {
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
     }
 
+    /**
+     * Processes a keyboard event and updates the player or inventory state.
+     *
+     * @param event keyboard event to handle
+     * @throws NullPointerException if {@code event} is {@code null}
+     */
     @Override
     public void handle(KeyEvent event) {
         Objects.requireNonNull(event, "event");

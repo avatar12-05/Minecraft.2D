@@ -5,6 +5,12 @@ package com.example;
  */
 public class Main {
     /**
+     * Creates the command-line launcher.
+     */
+    public Main() {
+    }
+
+    /**
      * Starts the JavaFX application.
      *
      * @param args JavaFX application arguments
