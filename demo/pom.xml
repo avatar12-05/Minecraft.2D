@@ -58,19 +58,25 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
-                            <!-- JavaFX presentation code is covered by compilation, not JavaFX tests. -->
+                            <!-- JavaFX-dependent classes require a graphical toolkit. -->
                             <excludes>
-                                <exclude>**/App.class</exclude>
-                                <exclude>**/GameApplication.class</exclude>
+                                <exclude>**/App*.class</exclude>
+                                <exclude>**/GameApplication*.class</exclude>
+                                <exclude>**/GameInputHandler*.class</exclude>
                             </excludes>
                             <rules>
                                 <rule>
                                     <element>BUNDLE</element>
                                     <limits>
                                         <limit>
-                                            <counter>LINE</counter>
+                                            <counter>INSTRUCTION</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.60</minimum>
+                                            <minimum>0.80</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.70</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
