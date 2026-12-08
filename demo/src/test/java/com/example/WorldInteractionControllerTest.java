@@ -8,6 +8,30 @@ import org.junit.jupiter.api.Test;
 
 class WorldInteractionControllerTest {
     @Test
+    void miningDurationsMatchBlockTypes() {
+        String[] instantBlocks = {"Dirt", "Grass", "Sand", "Glass", "Leaves"};
+        String[] hardBlocks = {
+            "Cobblestone", "Stone", "Coal", "Coal Ore", "Door", "Wood", "Wood Planks", "Striped Wood"
+        };
+
+        for (String blockType : instantBlocks) {
+            assertEquals(0, miningDurationFor(blockType), blockType + " should break instantly.");
+        }
+        for (String blockType : hardBlocks) {
+            assertEquals(1_000, miningDurationFor(blockType), blockType + " should take one second.");
+        }
+        assertEquals(2_000, miningDurationFor("Iron Ore"));
+    }
+
+    private long miningDurationFor(String blockType) {
+        World world = new World("Test World", 3, 3);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        world.addBlock(new Block(1, 1, blockType, 1, true));
+
+        return new WorldInteractionController(world, player).getMiningDurationMillis(1, 1);
+    }
+
+    @Test
     void clickingBlockMinesItAndClickingEmptyCellPlacesSelectedBlock() {
         World world = new World("Test World", 4, 4);
         Player player = new Player("Alex", 0, 0, 1.0, world);

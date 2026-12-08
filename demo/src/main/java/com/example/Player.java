@@ -100,7 +100,8 @@ public class Player {
      */
     public void jump() {
         facingDirection = FacingDirection.BACK;
-        if (jumpHoldTicks > 0 || !isSupported() || !canMoveTo(xPosition, yPosition - 1)) {
+        if (jumpHoldTicks > 0 || !isSupported()
+                || !world.canOccupyPlayerAt(xPosition, yPosition - 1)) {
             return;
         }
         yPosition--;
@@ -121,7 +122,7 @@ public class Player {
             return false;
         }
         int nextY = yPosition + 1;
-        if (!canMoveTo(xPosition, nextY)) {
+        if (!world.canOccupyPlayerAt(xPosition, nextY)) {
             return false;
         }
         yPosition = nextY;
@@ -133,6 +134,7 @@ public class Player {
      *
      * @param block block being collected
      * @throws NullPointerException if {@code block} is {@code null}
+     * @throws IllegalArgumentException if the block is indestructible
      * @throws IllegalStateException if all slots are occupied by full stacks
      */
     public void collectBlock(Block block) {
@@ -147,10 +149,13 @@ public class Player {
      * @param block block to break
      * @throws IllegalArgumentException if the block is not a solid block in this player's world
      * @throws NullPointerException if {@code block} is {@code null}
-     * @throws IllegalStateException if the block cannot fit in the inventory
+     * @throws IllegalStateException if the block is indestructible or cannot fit in the inventory
      */
     public void breakBlock(Block block) {
         Objects.requireNonNull(block, "block");
+        if (block.isIndestructible()) {
+            throw new IllegalStateException(block.getBlockType() + " cannot be mined.");
+        }
         int x = block.getXPosition();
         int y = block.getYPosition();
         if (!world.isValidPosition(x, y) || world.getBlock(x, y) != block || !block.isSolid()) {
@@ -352,6 +357,9 @@ public class Player {
     void restoreInventoryStack(int slotNumber, Block block, int count) {
         requireValidSlotNumber(slotNumber);
         Objects.requireNonNull(block, "block");
+        if (block.isIndestructible()) {
+            throw new IllegalArgumentException(block.getBlockType() + " cannot be stored in the inventory.");
+        }
         if (count < 1 || count > MAX_STACK_SIZE) {
             throw new IllegalArgumentException("Stack size must be between 1 and " + MAX_STACK_SIZE + ".");
         }
@@ -369,15 +377,11 @@ public class Player {
         int distance = movementDistance();
         for (int step = 0; step < distance; step++) {
             int nextX = xPosition + direction;
-            if (!canMoveTo(nextX, yPosition)) {
+            if (!world.canOccupyPlayerAt(nextX, yPosition)) {
                 break;
             }
             xPosition = nextX;
         }
-    }
-
-    private boolean canMoveTo(int x, int y) {
-        return world.canOccupyPlayerAt(x, y);
     }
 
     private boolean isSupported() {
@@ -394,6 +398,9 @@ public class Player {
     }
 
     private void addToInventory(Block block) {
+        if (block.isIndestructible()) {
+            throw new IllegalArgumentException(block.getBlockType() + " cannot be stored in the inventory.");
+        }
         for (InventoryStack stack : inventory) {
             if (stack != null && stack.matches(block) && stack.count < MAX_STACK_SIZE) {
                 stack.count++;

@@ -2,6 +2,7 @@ package com.example;
 
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
 import javafx.event.EventHandler;
 import javafx.scene.input.KeyCode;
@@ -11,11 +12,16 @@ import javafx.scene.input.KeyEvent;
  * Handles movement, inventory visibility, and hotbar selection keyboard input.
  */
 public final class GameInputHandler implements EventHandler<KeyEvent> {
+    private static final long MOVEMENT_COOLDOWN_NANOS = 200_000_000L;
+
     private final Player player;
     private final Runnable stateChanged;
     private final Runnable toggleInventory;
     private final Runnable closeInventory;
     private final BooleanSupplier inventoryOpen;
+    private final LongSupplier nanoTime;
+    private long lastMovementNanos;
+    private boolean hasMoved;
 
     /**
      * Creates a keyboard handler for a player.
@@ -43,11 +49,22 @@ public final class GameInputHandler implements EventHandler<KeyEvent> {
             Runnable toggleInventory,
             Runnable closeInventory,
             BooleanSupplier inventoryOpen) {
+        this(player, stateChanged, toggleInventory, closeInventory, inventoryOpen, System::nanoTime);
+    }
+
+    GameInputHandler(
+            Player player,
+            Runnable stateChanged,
+            Runnable toggleInventory,
+            Runnable closeInventory,
+            BooleanSupplier inventoryOpen,
+            LongSupplier nanoTime) {
         this.player = Objects.requireNonNull(player, "player");
         this.stateChanged = Objects.requireNonNull(stateChanged, "stateChanged");
         this.toggleInventory = Objects.requireNonNull(toggleInventory, "toggleInventory");
         this.closeInventory = Objects.requireNonNull(closeInventory, "closeInventory");
         this.inventoryOpen = Objects.requireNonNull(inventoryOpen, "inventoryOpen");
+        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
     }
 
     @Override
@@ -70,9 +87,9 @@ public final class GameInputHandler implements EventHandler<KeyEvent> {
         }
         switch (event.getCode()) {
             case W -> player.faceBack();
-            case A -> player.moveLeft();
+            case A -> movePlayer(player::moveLeft);
             case S -> player.faceFront();
-            case D -> player.moveRight();
+            case D -> movePlayer(player::moveRight);
             case SPACE -> player.jump();
             case DIGIT1, NUMPAD1 -> player.selectInventorySlot(1);
             case DIGIT2, NUMPAD2 -> player.selectInventorySlot(2);
@@ -89,6 +106,20 @@ public final class GameInputHandler implements EventHandler<KeyEvent> {
         }
         stateChanged.run();
         event.consume();
+    }
+
+    private void movePlayer(Runnable movement) {
+        long now = nanoTime.getAsLong();
+        if (hasMoved && now - lastMovementNanos < MOVEMENT_COOLDOWN_NANOS) {
+            return;
+        }
+
+        int previousX = player.getXPosition();
+        movement.run();
+        if (player.getXPosition() != previousX) {
+            lastMovementNanos = now;
+            hasMoved = true;
+        }
     }
 
     private boolean isHotbarSelection(KeyCode code) {

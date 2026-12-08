@@ -102,6 +102,40 @@ class PlayerTest {
     }
 
     @Test
+    void bedrockCannotBeBrokenOrAddedToInventory() {
+        World world = new World("Bedrock World", 3, 3);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        Block bedrock = new Block(1, 1, "Bedrock", 1, true);
+        world.addBlock(bedrock);
+
+        assertThrows(IllegalStateException.class, () -> player.breakBlock(bedrock));
+        assertThrows(IllegalArgumentException.class, () -> player.collectBlock(bedrock));
+        assertThrows(IllegalArgumentException.class, () -> player.restoreInventoryStack(1, bedrock, 1));
+        assertThrows(IllegalStateException.class, bedrock::breakBlock);
+
+        assertSame(bedrock, world.getBlock(1, 1));
+        assertTrue(bedrock.isSolid());
+        assertEquals(0, player.getOccupiedInventorySlotCount());
+    }
+
+    @Test
+    void cloudBlocksCannotBeBrokenOrAddedToInventory() {
+        World world = new World("Cloud World", 3, 3);
+        Player player = new Player("Alex", 0, 0, 1.0, world);
+        Block cloud = new Block(1, 1, "White", 1, true);
+        world.addBlock(cloud);
+
+        assertThrows(IllegalStateException.class, () -> player.breakBlock(cloud));
+        assertThrows(IllegalArgumentException.class, () -> player.collectBlock(cloud));
+        assertThrows(IllegalArgumentException.class, () -> player.restoreInventoryStack(1, cloud, 1));
+        assertThrows(IllegalStateException.class, cloud::breakBlock);
+
+        assertSame(cloud, world.getBlock(1, 1));
+        assertTrue(cloud.isSolid());
+        assertEquals(0, player.getOccupiedInventorySlotCount());
+    }
+
+    @Test
     void leavesDecayFiveSecondsAfterTheirTreeTrunkIsBroken() {
         World world = new World("Tree World", 8, 8);
         Player player = new Player("Alex", 0, 0, 1.0, world);
@@ -303,7 +337,7 @@ class PlayerTest {
         Player player = new Player("Alex", 0, 0, 1.0, world);
         String[] blockTypes = {
             "Dirt", "Stone", "Grass", "Sand", "Wood Planks",
-            "Coal", "Glass", "Striped Wood", "Leaves", "Door", "Cobblestone"
+            "Coal", "Iron Ore", "Glass", "Striped Wood", "Leaves", "Door", "Cobblestone"
         };
 
         for (String blockType : blockTypes) {

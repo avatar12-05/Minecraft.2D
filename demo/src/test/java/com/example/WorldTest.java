@@ -11,15 +11,16 @@ import org.junit.jupiter.api.Test;
 
 class WorldTest {
     @Test
-    void generatesGrassDirtAndThreeStoneOrCoalLayers() {
+    void generatesGrassDirtStoneAndBedrockInSmallWorld() {
         World world = new World("Test World", 3, 4);
 
         world.generateWorld();
 
         assertEquals("Grass", world.getBlock(1, 0).getBlockType());
         assertEquals("Dirt", world.getBlock(1, 1).getBlockType());
-        assertEquals("Stone", world.getBlock(1, 2).getBlockType());
-        assertTrue(java.util.List.of("Stone", "Coal").contains(world.getBlock(1, 3).getBlockType()));
+        assertTrue(java.util.List.of("Stone", "Coal", "Iron Ore")
+                .contains(world.getBlock(1, 2).getBlockType()));
+        assertEquals("Bedrock", world.getBlock(1, 3).getBlockType());
     }
 
     @Test
@@ -30,31 +31,48 @@ class WorldTest {
 
         assertEquals("Grass", world.getBlock(0, 0).getBlockType());
         assertEquals("Dirt", world.getBlock(0, 1).getBlockType());
-        assertEquals("Stone", world.getBlock(0, 2).getBlockType());
+        assertEquals("Bedrock", world.getBlock(0, 2).getBlockType());
     }
 
     @Test
-    void generatesCoalAtApproximatelyTwentyPercentOfStoneLayer() {
+    void generatesOresInTwoRowsAboveBedrock() {
         World world = new World("Large Test World", 1_000, 6);
 
         world.generateWorld();
 
-        int coalCount = 0;
-        int stoneCount = 0;
-        for (int x = 0; x < world.getWidth(); x++) {
-            assertEquals("Stone", world.getBlock(x, 3).getBlockType());
-            for (int y = 4; y < 6; y++) {
+        for (int y = world.getHeight() - 3; y < world.getHeight() - 1; y++) {
+            int coalCount = 0;
+            int ironOreCount = 0;
+            int stoneCount = 0;
+            for (int x = 0; x < world.getWidth(); x++) {
+                assertEquals("Bedrock", world.getBlock(x, world.getHeight() - 1).getBlockType());
                 String type = world.getBlock(x, y).getBlockType();
                 if ("Coal".equals(type)) {
                     coalCount++;
+                } else if ("Iron Ore".equals(type)) {
+                    ironOreCount++;
                 } else if ("Stone".equals(type)) {
                     stoneCount++;
                 }
             }
-        }
 
-        assertEquals(world.getWidth() * 2, coalCount + stoneCount);
-        assertTrue(coalCount >= 350 && coalCount <= 450, "Coal should average about 20% in the bottom two rows.");
+            assertEquals(world.getWidth(), coalCount + ironOreCount + stoneCount);
+            assertTrue(coalCount >= 50 && coalCount <= 150,
+                    "Coal should average about 10% in each row above bedrock.");
+            assertTrue(ironOreCount >= 50 && ironOreCount <= 150,
+                    "Iron Ore should average about 10% in each row above bedrock.");
+        }
+    }
+
+    @Test
+    void generatesBedrockAcrossTheEntireFinalRow() {
+        World world = new World("Bedrock World", 40, 20);
+
+        world.generateWorld();
+
+        for (int x = 0; x < world.getWidth(); x++) {
+            assertEquals("Bedrock", world.getBlock(x, world.getHeight() - 1).getBlockType());
+        }
     }
 
     @Test
@@ -88,9 +106,10 @@ class WorldTest {
         assertEquals("Grass", world.getBlock(19, 14).getBlockType());
         assertEquals("Grass", world.getBlock(1, 15).getBlockType());
         for (int x = 0; x < world.getWidth(); x++) {
-            for (int y = 0; y < world.getHeight() - 2; y++) {
+            for (int y = 0; y < world.getHeight() - 3; y++) {
                 Block block = world.getBlock(x, y);
-                assertFalse(block != null && "Coal".equals(block.getBlockType()));
+                assertFalse(block != null && java.util.List.of("Coal", "Iron Ore")
+                        .contains(block.getBlockType()));
             }
         }
     }

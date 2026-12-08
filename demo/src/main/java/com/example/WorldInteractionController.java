@@ -9,6 +9,8 @@ public final class WorldInteractionController {
     private static final int INTERACTION_RANGE_BLOCKS = 4;
     private static final double INTERACTION_RANGE_SQUARED =
             INTERACTION_RANGE_BLOCKS * INTERACTION_RANGE_BLOCKS;
+    private static final long HARD_BLOCK_MINING_MILLIS = 1_000;
+    private static final long IRON_ORE_MINING_MILLIS = 2_000;
 
     private final World world;
     private final Player player;
@@ -23,6 +25,32 @@ public final class WorldInteractionController {
     public WorldInteractionController(World world, Player player) {
         this.world = Objects.requireNonNull(world, "world");
         this.player = Objects.requireNonNull(player, "player");
+    }
+
+    /**
+     * Returns the continuous hold time needed to mine the block in a cell.
+     *
+     * @param x horizontal world coordinate
+     * @param y vertical world coordinate
+     * @return the required mining time in milliseconds, or zero for instant-mined blocks and empty cells
+     * @throws IndexOutOfBoundsException if the cell is outside the world
+     * @throws IllegalStateException if the block is out of reach
+     */
+    public long getMiningDurationMillis(int x, int y) {
+        Block block = world.getBlock(x, y);
+        if (block == null) {
+            return 0;
+        }
+        if (!isWithinReach(x, y)) {
+            throw new IllegalStateException(
+                    "Blocks must be within " + INTERACTION_RANGE_BLOCKS + " blocks to mine or place.");
+        }
+        return switch (block.getBlockType().toLowerCase(java.util.Locale.ROOT)) {
+            case "cobblestone", "stone", "coal", "coal ore", "door",
+                    "wood", "wood planks", "striped wood" -> HARD_BLOCK_MINING_MILLIS;
+            case "iron ore" -> IRON_ORE_MINING_MILLIS;
+            default -> 0;
+        };
     }
 
     /**
