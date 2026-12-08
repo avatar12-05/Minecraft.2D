@@ -80,6 +80,12 @@ public final class GameApplication {
     private Player player;
     private Timeline physicsTimer;
 
+    /**
+     * Creates the game application controller.
+     */
+    public GameApplication() {
+    }
+
     void show(Stage stage) {
         this.stage = stage;
         stage.setTitle("Minecraft 2D");
